@@ -61,6 +61,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.ContentPreviewViewer;
 
@@ -68,7 +69,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 
-public class SuggestEmojiView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+public class SuggestEmojiView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, Theme.Colorable {
 
     public final static int DIRECTION_TO_BOTTOM = 0;
     public final static int DIRECTION_TO_TOP = 1;
@@ -94,6 +95,14 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
         EditTextBoldCursor getEditField();
         CharSequence getFieldText();
         Editable getEditText();
+        /** [DICTATION] speech is being transcribed into the field: no suggestions meanwhile. */
+        default boolean isDictationListening() {
+            return false;
+        }
+        /** How far the field's bottom is above the input's (a row under the field: the agent chats' model chips). */
+        default float getEditFieldBottomOffset() {
+            return 0;
+        }
     }
 
     private ContentPreviewViewer.ContentPreviewViewerDelegate previewDelegate;
@@ -334,7 +343,7 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
         itemAnimator.setDurations(45);
         itemAnimator.setTranslationInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         listView.setItemAnimator(itemAnimator);
-        listView.setSelectorDrawableColor(Theme.getColor(Theme.key_listSelector, resourcesProvider));
+        ThemeBind.listSelectorColor(listView, Theme.key_listSelector, resourcesProvider);
         RecyclerListView.OnItemClickListener onItemClickListener;
         listView.setOnItemClickListener(onItemClickListener = (view, position) -> {
             onClick(((EmojiImageView) view).emoji);
@@ -394,12 +403,28 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
         }
     }
 
+    private PorterDuffColorFilter gradientFilter;
+    private int gradientFilterColor;
+
+    @Override
     public void updateColors() {
         if (backgroundPaint != null) {
             backgroundPaint.setColor(Theme.getColor(Theme.key_chat_stickersHintPanel, resourcesProvider));
         }
-        Theme.chat_gradientLeftDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chat_stickersHintPanel, resourcesProvider), PorterDuff.Mode.MULTIPLY));
-        Theme.chat_gradientRightDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chat_stickersHintPanel, resourcesProvider), PorterDuff.Mode.MULTIPLY));
+        final int gradientColor = Theme.getColor(Theme.key_chat_stickersHintPanel, resourcesProvider);
+        if (gradientFilter == null || gradientFilterColor != gradientColor) {
+            gradientFilter = new PorterDuffColorFilter(gradientFilterColor = gradientColor, PorterDuff.Mode.MULTIPLY);
+        }
+        // the gradient drawables are shared: set the filter again only when someone else changed it
+        if (Theme.chat_gradientLeftDrawable != null && Theme.chat_gradientLeftDrawable.getColorFilter() != gradientFilter) {
+            Theme.chat_gradientLeftDrawable.setColorFilter(gradientFilter);
+        }
+        if (Theme.chat_gradientRightDrawable != null && Theme.chat_gradientRightDrawable.getColorFilter() != gradientFilter) {
+            Theme.chat_gradientRightDrawable.setColorFilter(gradientFilter);
+        }
+        if (containerView != null) {
+            containerView.invalidate();
+        }
     }
 
     public void forceClose() {
@@ -427,6 +452,13 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
         if (enterView == null || enterView.getEditField() == null || enterView.getFieldText() == null) {
             show = false;
             forceClose = true;
+            if (containerView != null) {
+                containerView.invalidate();
+            }
+            return;
+        }
+        if (enterView.isDictationListening()) { // [DICTATION] not while speech is being transcribed
+            show = false;
             if (containerView != null) {
                 containerView.invalidate();
             }
@@ -803,9 +835,9 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
 
         if (enterView != null && enterView.getEditField() != null) {
             if (direction == DIRECTION_TO_BOTTOM) {
-                containerView.setTranslationY(-enterView.getEditField().getHeight() - enterView.getEditField().getScrollY() + lastSpanY + AndroidUtilities.dp(5));
+                containerView.setTranslationY(-enterView.getEditField().getHeight() - enterView.getEditField().getScrollY() + lastSpanY + AndroidUtilities.dp(5) - enterView.getEditFieldBottomOffset());
             } else if (direction == DIRECTION_TO_TOP) {
-                containerView.setTranslationY(-getMeasuredHeight() - enterView.getEditField().getScrollY() + lastSpanY + AndroidUtilities.dp(20) + containerView.getHeight());
+                containerView.setTranslationY(-getMeasuredHeight() - enterView.getEditField().getScrollY() + lastSpanY + AndroidUtilities.dp(20) + containerView.getHeight() - enterView.getEditFieldBottomOffset());
             }
         }
         int listViewPaddingLeft = (int) Math.max(this.arrowX - Math.max(width / 4f, Math.min(width / 2f, AndroidUtilities.dp(66))) - listView.getLeft(), 0);
@@ -954,8 +986,8 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.emojiLoaded);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.newEmojiSuggestionsAvailable);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.newEmojiSuggestionsAvailable);
     }
 
     @Override

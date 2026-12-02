@@ -24,6 +24,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 
 public class ContactsEmptyView extends LinearLayout {
 
@@ -52,7 +53,7 @@ public class ContactsEmptyView extends LinearLayout {
 
         titleTextView = new TextView(context);
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
-        titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         titleTextView.setText(LocaleController.getString(R.string.NoContactsYet2));
         titleTextView.setTypeface(AndroidUtilities.bold());
@@ -60,7 +61,7 @@ public class ContactsEmptyView extends LinearLayout {
 
         subtitleTextView = new TextView(context);
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        subtitleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        ThemeBind.textColor(subtitleTextView, Theme.key_windowBackgroundWhiteBlackText);
         subtitleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         subtitleTextView.setText(LocaleController.getString(R.string.NoContactsYet2Sub));
         subtitleTextView.setMaxWidth(AndroidUtilities.dp(260));
@@ -68,8 +69,8 @@ public class ContactsEmptyView extends LinearLayout {
 
         buttonTextView = new LinkSpanDrawable.LinksTextView(context);
         buttonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        buttonTextView.setLinkTextColor(Theme.getColor(Theme.key_chat_messageLinkIn));
-        buttonTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        ThemeBind.linkTextColor(buttonTextView, Theme.key_chat_messageLinkIn);
+        ThemeBind.textColor(buttonTextView, Theme.key_windowBackgroundWhiteBlackText);
         buttonTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         buttonTextView.setPadding(dp(8), dp(2), dp(2), dp(8));
         buttonTextView.setDisablePaddingsOffsetY(true);

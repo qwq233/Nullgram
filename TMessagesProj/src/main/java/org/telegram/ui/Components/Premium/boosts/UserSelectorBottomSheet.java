@@ -26,13 +26,10 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -49,14 +46,13 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DefaultItemAnimator;
-import org.telegram.ui.recyclerview.LinearSmoothScrollerCustom;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BirthdayController;
-import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
@@ -66,7 +62,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
-import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -74,6 +69,7 @@ import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AlertsCreator;
@@ -81,12 +77,11 @@ import org.telegram.ui.Components.BottomSheetWithRecyclerListView;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CheckBox2;
-import org.telegram.ui.Components.CombinedDrawable;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.Premium.boosts.adapters.SelectorAdapter;
 import org.telegram.ui.Components.Premium.boosts.adapters.SelectorAdapter.Item;
+import org.telegram.ui.Components.Premium.boosts.adapters.SelectorAdapter;
 import org.telegram.ui.Components.Premium.boosts.cells.selector.SelectorBtnCell;
 import org.telegram.ui.Components.Premium.boosts.cells.selector.SelectorHeaderCell;
 import org.telegram.ui.Components.Premium.boosts.cells.selector.SelectorSearchCell;
@@ -100,6 +95,7 @@ import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
+import org.telegram.ui.recyclerview.LinearSmoothScrollerCustom;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -116,72 +112,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     public static final int TYPE_PREMIUM = 0;
     public static final int TYPE_STARS = 1;
     public static final int TYPE_STAR_GIFT = 2;
-    public static final int TYPE_TRANSFER = 3;
     public static final int TYPE_CALL = 4;
-
-    private static UserSelectorBottomSheet instance;
-
-    public static UserSelectorBottomSheet open() {
-        return open(0, null);
-    }
-
-    public static UserSelectorBottomSheet open(long userId, BirthdayController.BirthdayState birthdayState) {
-        return open(TYPE_PREMIUM, userId, birthdayState);
-    }
-
-    public static UserSelectorBottomSheet open(int type, long userId, BirthdayController.BirthdayState birthdayState) {
-        BaseFragment fragment = LaunchActivity.getLastFragment();
-        if (fragment == null) {
-            return null;
-        }
-        if (instance != null) {
-            return instance;
-        }
-        final int finalType = type;
-        UserSelectorBottomSheet sheet = new UserSelectorBottomSheet(fragment.getContext(), fragment.getCurrentAccount(), userId, birthdayState, type, true, fragment.getResourceProvider()) {
-            @Override
-            protected int getType() {
-                return finalType;
-            }
-        };
-        if (fragment != null) {
-            if (!AndroidUtilities.isTablet() && !AndroidUtilities.hasDialogOnTop(fragment)) {
-                sheet.makeAttached(fragment);
-            }
-            fragment.showDialog(sheet);
-        } else {
-            sheet.show();
-        }
-        return instance = sheet;
-    }
-
-    public static boolean handleIntent(Intent intent, Browser.Progress progress) {
-        Uri data = intent.getData();
-        if (data != null) {
-            String scheme = data.getScheme();
-            if (scheme != null) {
-                if ((scheme.equals("http") || scheme.equals("https"))) {
-                    String host = data.getHost().toLowerCase();
-                    if (host.equals("telegram.me") || host.equals("t.me") || host.equals("telegram.dog")) {
-                        String path = data.getPath();
-                        if (path != null) {
-                            if (path.startsWith("/premium_multigift")) {
-                                open();
-                                return true;
-                            }
-                        }
-                    }
-                } else if (scheme.equals("tg")) {
-                    String url = data.toString();
-                    if (url.startsWith("tg:premium_multigift") || url.startsWith("tg://premium_multigift")) {
-                        open();
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
 
     private static final int BOTTOM_HEIGHT_DP = 60;
 
@@ -268,7 +199,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     }
 
     private void checkEditTextHint() {
-        if (!selectedIds.isEmpty() || type == TYPE_STARS || type == TYPE_STAR_GIFT || type == TYPE_TRANSFER || type == TYPE_CALL) {
+        if (!selectedIds.isEmpty() || type == TYPE_STARS || type == TYPE_STAR_GIFT || type == TYPE_CALL) {
             if (!isHintSearchText) {
                 isHintSearchText = true;
                 AndroidUtilities.runOnUIThread(() -> searchField.setHintText(getString(R.string.Search), true), 10);
@@ -298,7 +229,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     public UserSelectorBottomSheet(Context context, int currentAccount, long userId, BirthdayController.BirthdayState state, int type, boolean needFocus, Theme.ResourcesProvider resourcesProvider) {
         super(context, null, needFocus, false, false, resourcesProvider);
         this.currentAccount = currentAccount;
-        fixNavigationBar(Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
+        fixNavigationBarKey(Theme.key_dialogBackground);
         drawDoubleNavigationBar = false;
 
         this.type = type;
@@ -352,9 +283,9 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 }
             }
         };
-        searchField.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
+        ThemeBind.backgroundColor(searchField, Theme.key_dialogBackground, resourcesProvider);
         searchField.setOnSearchTextChange(this::onSearch);
-        searchField.setHintText(getString(!selectedIds.isEmpty() || type == TYPE_STARS || type == TYPE_STAR_GIFT || type == TYPE_TRANSFER || type == TYPE_CALL ? R.string.Search : R.string.GiftPremiumUsersSearchHint), false);
+        searchField.setHintText(getString(!selectedIds.isEmpty() || type == TYPE_STARS || type == TYPE_STAR_GIFT || type == TYPE_CALL ? R.string.Search : R.string.GiftPremiumUsersSearchHint), false);
 
         sectionCell = new View(getContext()) {
             @Override
@@ -371,13 +302,13 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         buttonContainer.setClickable(true);
         buttonContainer.setOrientation(LinearLayout.VERTICAL);
         buttonContainer.setPadding(dp(10), dp(10), dp(10), dp(10));
-        buttonContainer.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
+        ThemeBind.backgroundColor(buttonContainer, Theme.key_dialogBackground, resourcesProvider);
         if (type == TYPE_CALL) {
             LinearLayout videoLayout = new LinearLayout(context);
             videoLayout.setPadding(dp(12), dp(4), dp(12), dp(4));
             videoLayout.setClipToPadding(false);
             videoLayout.setOrientation(LinearLayout.HORIZONTAL);
-            videoLayout.setBackground(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_listSelector), 6, 6));
+            ThemeBind.selectorBackground(videoLayout, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_listSelector), 6, 6), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             videoCheckbox = new CheckBox2(context, 24, resourcesProvider);
             videoCheckbox.setColor(Theme.key_featuredStickers_addButton, Theme.key_checkboxDisabled, Theme.key_checkboxCheck);
             videoCheckbox.setDrawUnchecked(true);
@@ -385,7 +316,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
             videoCheckbox.setDrawBackgroundAsArc(10);
             videoLayout.addView(videoCheckbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
             TextView videoTextView = new TextView(context);
-            videoTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+            ThemeBind.textColor(videoTextView, Theme.key_dialogTextBlack, resourcesProvider);
             videoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             videoTextView.setText(LocaleController.getString(R.string.ConferenceCallWithVideo));
             videoLayout.addView(videoTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 9, 0, 0, 0));
@@ -445,20 +376,9 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
             if (view instanceof SelectorUserCell) {
                 TLRPC.User user = ((SelectorUserCell) view).getUser();
                 TLRPC.Chat chat = ((SelectorUserCell) view).getChat();
-                if (user == null && chat == null && type == TYPE_TRANSFER) {
-                    if (onUserSelectedListener != null) {
-                        onUserSelectedListener.run(-99L);
-                    }
-                    return;
-                }
                 if (user == null && chat == null) return;
                 long id = user != null ? user.id : -chat.id;
-                if (type == TYPE_TRANSFER) {
-                    if (onUserSelectedListener != null) {
-                        onUserSelectedListener.run(id);
-                    }
-                    return;
-                } else if (type == TYPE_STARS) {
+                if (type == TYPE_STARS) {
                     if (searchField != null) {
                         AndroidUtilities.hideKeyboard(searchField.getEditText());
                     }
@@ -693,10 +613,10 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.giftsToUserSent);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.userInfoDidLoad);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.contactsDidLoad);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.reloadHints);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.giftsToUserSent);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.userInfoDidLoad);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.contactsDidLoad);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.reloadHints);
     }
 
     @Override
@@ -711,7 +631,6 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     @Override
     public void dismissInternal() {
         super.dismissInternal();
-        instance = null;
         AndroidUtilities.cancelRunOnUIThread(remoteSearchRunnable);
     }
 
@@ -893,8 +812,6 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         return h;
     }
 
-    private Drawable tonIcon;
-
     @SuppressLint("NotifyDataSetChanged")
     public void updateItems(boolean animated, boolean notify) {
         oldItems.clear();
@@ -912,28 +829,9 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                     h += dp(56);
                     if (excludeUserIds.contains(user.id)) continue;
                     items.add(decorate(Item.asUser(user, selectedIds.contains(did))));
-                } else if (peer instanceof TLRPC.Chat) {
-                    final TLRPC.Chat chat = (TLRPC.Chat) peer;
-                    if (type != TYPE_TRANSFER) continue;
-                    if (!ChatObject.isChannelAndNotMegaGroup(chat)) continue;
-                    did = -chat.id;
-                    h += dp(56);
-                    if (excludeUserIds.contains(-chat.id)) continue;
-                    items.add(Item.asChat(chat, selectedIds.contains(did)));
                 }
             }
         } else {
-            if (includeTonOption && type == TYPE_TRANSFER) {
-                if (tonIcon == null) {
-                    final CombinedDrawable icon = new CombinedDrawable(
-                        Theme.createCircleDrawable(dp(46), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)),
-                        getContext().getResources().getDrawable(R.drawable.mini_gram_72).mutate()
-                    );
-                    icon.setIconSize(dp(24), dp(24));
-                    tonIcon = icon;
-                }
-                items.add(Item.asCustomUser(2, tonIcon, getString(R.string.Gift2ExportTONTitle), tonDays > 0 ? formatPluralString("Gift2ExportTONUnlocksIn", tonDays) : ""));
-            }
             final TLRPC.UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(UserConfig.getInstance(currentAccount).getClientUserId());
             if (userFull == null) {
                 MessagesController.getInstance(currentAccount).loadFullUser(UserConfig.getInstance(currentAccount).getCurrentUser(), 0, true);
@@ -1041,9 +939,6 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     }
 
     public View.OnClickListener openOptions(TLRPC.User user) {
-        if (type == TYPE_TRANSFER) {
-            return null;
-        }
         return (View view) -> {
             ItemOptions.makeOptions(container, resourcesProvider, (View) view.getParent())
                 .add(R.drawable.profile_discuss, LocaleController.getString(R.string.SendMessage), () -> {
@@ -1111,11 +1006,6 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         return this;
     }
 
-    private Utilities.Callback<Long> onUserSelectedListener;
-    public void setOnUserSelector(Utilities.Callback<Long> listener) {
-        onUserSelectedListener = listener;
-    }
-
     private final HashSet<Long> excludeUserIds = new HashSet<>();
     public UserSelectorBottomSheet exceptUsers(long ...ids) {
         for (long id : ids)
@@ -1135,12 +1025,18 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         return this;
     }
 
-    private boolean includeTonOption;
-    private int tonDays;
-    public void addTONOption(int days) {
-        includeTonOption = true;
-        tonDays = days;
-        updateItems(false, true);
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        try {
+            if (recyclerListView != null) {
+                for (int i = 0; i < recyclerListView.getChildCount(); ++i) {
+                    recyclerListView.getChildAt(i).invalidate();
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
     }
 
 

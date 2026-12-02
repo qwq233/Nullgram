@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
 
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.LocaleController;
@@ -18,14 +19,16 @@ import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.Components.CrossfadeDrawable;
+import org.telegram.ui.Components.CircularProgressDrawable;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.messenger.FileLog;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.CircularProgressDrawable;
-import org.telegram.ui.Components.CrossfadeDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -38,6 +41,7 @@ public class GreetMessagesActivity extends BaseFragment implements NotificationC
     private static final int done_button = 1;
     private CrossfadeDrawable doneButtonDrawable;
     private ActionBarMenuItem doneButton;
+    private boolean saving;
 
     private UniversalRecyclerView listView;
     private BusinessRecipientsHelper recipientsHelper;
@@ -77,7 +81,7 @@ public class GreetMessagesActivity extends BaseFragment implements NotificationC
         checkDone(false);
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
 
         recipientsHelper = new BusinessRecipientsHelper(this, () -> {
             listView.adapter.update(true);
@@ -141,19 +145,21 @@ public class GreetMessagesActivity extends BaseFragment implements NotificationC
     private void checkDone(boolean animated) {
         if (doneButton == null) return;
         final boolean hasChanges = hasChanges();
+        final float progress = hasChanges ? 1f : 0f;
         doneButton.setEnabled(hasChanges);
         if (animated) {
-            doneButton.animate().alpha(hasChanges ? 1.0f : 0.0f).scaleX(hasChanges ? 1.0f : 0.0f).scaleY(hasChanges ? 1.0f : 0.0f).setDuration(180).start();
+            doneButton.animate().alpha(progress).scaleX(progress).scaleY(progress).setDuration(180).start();
         } else {
-            doneButton.setAlpha(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleX(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleY(hasChanges ? 1.0f : 0.0f);
+            doneButton.animate().cancel();
+            doneButton.setAlpha(progress);
+            doneButton.setScaleX(progress);
+            doneButton.setScaleY(progress);
         }
     }
 
     private int shiftDp = -4;
     private void processDone() {
-        if (doneButtonDrawable.getProgress() > 0f) return;
+        if (saving) return;
 
         if (!hasChanges()) {
             finishFragment();
@@ -171,6 +177,7 @@ public class GreetMessagesActivity extends BaseFragment implements NotificationC
             return;
         }
 
+        saving = true;
         doneButtonDrawable.animateToProgress(1f);
         TLRPC.UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
         TL_account.updateBusinessGreetingMessage req = new TL_account.updateBusinessGreetingMessage();
@@ -197,9 +204,11 @@ public class GreetMessagesActivity extends BaseFragment implements NotificationC
 
         getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (err != null) {
+                saving = false;
                 doneButtonDrawable.animateToProgress(0f);
                 BulletinFactory.showError(err);
             } else if (res instanceof TLRPC.TL_boolFalse) {
+                saving = false;
                 doneButtonDrawable.animateToProgress(0f);
                 BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
             } else {
@@ -316,8 +325,8 @@ public class GreetMessagesActivity extends BaseFragment implements NotificationC
 
     @Override
     public boolean onFragmentCreate() {
-        getNotificationCenter().addObserver(this, NotificationCenter.quickRepliesUpdated);
-        getNotificationCenter().addObserver(this, NotificationCenter.userInfoDidLoad);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.quickRepliesUpdated);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.userInfoDidLoad);
         QuickRepliesController.getInstance(currentAccount).load();
         setValue();
         return super.onFragmentCreate();
@@ -331,13 +340,13 @@ public class GreetMessagesActivity extends BaseFragment implements NotificationC
     }
 
     @Override
-    public boolean isSupportEdgeToEdge() {
-        return true;
-    }
-
-    @Override
     public void onInsets(int left, int top, int right, int bottom) {
         listView.setPadding(0, 0, 0, bottom);
         listView.setClipToPadding(false);
+    }
+
+    @Override
+    public boolean isSupportEdgeToEdge() {
+        return true;
     }
 }

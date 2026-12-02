@@ -32,8 +32,9 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
     public static final int BUTTON_POLL_VOTES = 3;
     public static final int BUTTON_SEARCH_DOWN = 4;
     public static final int BUTTON_SEARCH_UP = 5;
+    public static final int BUTTON_ATTACH = 6;
 
-    private static final int BUTTONS_COUNT = 6;
+    private static final int BUTTONS_COUNT = 7;
 
     private static final int ANIMATOR_ID_VISIBILITY = 1;
 
@@ -43,7 +44,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         R.drawable.reactionbutton,
         R.drawable.menu_poll_notify,
         R.drawable.pagedown,
-        R.drawable.pagedown
+        R.drawable.pagedown,
+        R.drawable.msg_input_attach2
     };
 
     private final String[] buttonDescriptions = new String[] {
@@ -52,7 +54,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         LocaleController.getString(R.string.AccDescrReactionMentionDown),
         LocaleController.getString(R.string.AccDescrPollVotesMentionDown),
         LocaleController.getString(R.string.AccDescrSearchPrev),
-        LocaleController.getString(R.string.AccDescrSearchNext)
+        LocaleController.getString(R.string.AccDescrSearchNext),
+        LocaleController.getString(R.string.AttachMenu)
     };
 
     private final Theme.ResourcesProvider resourcesProvider;

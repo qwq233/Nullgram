@@ -19,6 +19,8 @@
 
 package org.telegram.ui.Components;
 
+import android.graphics.drawable.ColorDrawable;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -50,7 +52,6 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.MediaMetadataRetriever;
 import android.os.Build;
@@ -63,7 +64,6 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ImageSpan;
-import android.util.Log;
 import android.util.LongSparseArray;
 import android.util.Property;
 import android.util.TypedValue;
@@ -83,7 +83,6 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.webkit.MimeTypeMap;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -106,7 +105,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
-import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
@@ -146,6 +144,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.BasePermissionsActivity;
 import org.telegram.ui.Business.ChatAttachAlertQuickRepliesLayout;
@@ -172,6 +171,9 @@ import org.telegram.ui.iv.ChatAttachAlertRichLayout;
 import org.telegram.ui.web.BotWebViewContainer;
 import org.telegram.ui.bots.BotWebViewMenuContainer;
 import org.telegram.ui.bots.ChatAttachAlertBotWebViewLayout;
+import org.telegram.utils.glass.GlassEngine;
+import org.telegram.utils.glass.positions.GlassPositionsArray;
+import org.telegram.utils.glass.positions.GlassPositionsMerger;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -973,6 +975,14 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             return Theme.getColor(key, resourcesProvider);
         }
 
+        /**
+         * The top of the sheet's background drawn under the layout, in its coordinates, as it is drawn now; {@code round} is
+         * how round its top corners are, 0 when it is pulled up to the top of the screen.
+         */
+        public void onSheetBackground(float top, float round) {
+
+        }
+
         public boolean shouldHideBottomButtons() {
             return true;
         }
@@ -1544,10 +1554,10 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         baseFragment = parentFragment;
         useSmoothKeyboard = true;
         setDelegate(this);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.reloadInlineHints);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.attachMenuBotsDidLoad);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.quickRepliesUpdated);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.reloadInlineHints);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.attachMenuBotsDidLoad);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.quickRepliesUpdated);
         exclusionRects.add(exclustionRect);
 
         sizeNotifierFrameLayout = new SizeNotifierFrameLayout(context) {
@@ -2182,6 +2192,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                         }
                     }
 
+                    // where the sheet begins over the layout, in its coordinates
+                    layout.onSheetBackground(top + backgroundPaddingTop - child.getTop() - child.getTranslationY(), rad);
+
                     boolean result;
                     if (child != contactsLayout && child != quickRepliesLayout && child != audioLayout) {
                         canvas.save();
@@ -2413,7 +2426,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         motionItem.setScaleY(0.6f);
         motionItem.setAdditionalYOffset(dp(72));
         motionItem.setTranslationX(-dp(3));
-        motionItem.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 6));
+        ThemeBind.selectorBackground(motionItem, Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 6), null, ThemeBind.of(Theme.key_dialogButtonSelector), resourcesProvider);
         motionItem.setOnClickListener(v -> {
             if (photoLayout == null) return;
 
@@ -2451,7 +2464,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             searchItem.setVisibility(View.INVISIBLE);
             searchItem.setAlpha(0.0f);
             searchItem.setTranslationX(-dp(42));
-            searchItem.setBackgroundDrawable(Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 6));
+            ThemeBind.selectorBackground(searchItem, Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 6), null, ThemeBind.of(Theme.key_dialogButtonSelector), resourcesProvider);
             searchItem.setOnClickListener(v -> {
                 if (avatarPicker != 0) {
                     delegate.openAvatarsSearch();
@@ -2621,7 +2634,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         selectedView.setGravity(Gravity.CENTER_VERTICAL);
 
         selectedTextView = new TextView(context);
-        selectedTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        ThemeBind.textColor(selectedTextView, Theme.key_dialogTextBlack, resourcesProvider);
         selectedTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         selectedTextView.setTypeface(AndroidUtilities.bold());
         selectedTextView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
@@ -2631,7 +2644,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         selectedArrowImageView = new ImageView(context);
         Drawable arrowRight = getContext().getResources().getDrawable(R.drawable.attach_arrow_right).mutate();
-        arrowRight.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
+        ThemeBind.drawableColorFilter(selectedArrowImageView, arrowRight, Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         selectedArrowImageView.setImageDrawable(arrowRight);
         selectedArrowImageView.setVisibility(View.GONE);
         selectedView.addView(selectedArrowImageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 4, 1, 0, 0));
@@ -2644,13 +2657,13 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         ImageView arrowView = new ImageView(context);
         Drawable arrowLeft = getContext().getResources().getDrawable(R.drawable.attach_arrow_left).mutate();
-        arrowLeft.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
+        ThemeBind.drawableColorFilter(arrowView, arrowLeft, Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         arrowView.setImageDrawable(arrowLeft);
 
         mediaPreviewView.addView(arrowView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 1, 4, 0));
 
         mediaPreviewTextView = new TextView(context);
-        mediaPreviewTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        ThemeBind.textColor(mediaPreviewTextView, Theme.key_dialogTextBlack, resourcesProvider);
         mediaPreviewTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         mediaPreviewTextView.setTypeface(AndroidUtilities.bold());
         mediaPreviewTextView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
@@ -2735,7 +2748,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         buttonsRecyclerView.setHorizontalScrollBarEnabled(false);
         buttonsRecyclerView.setItemAnimator(null);
         buttonsRecyclerView.setLayoutAnimation(null);
-        buttonsRecyclerView.setGlowColor(getThemedColor(Theme.key_dialogScrollGlow));
+        ThemeBind.listGlowColor(buttonsRecyclerView, Theme.key_dialogScrollGlow, resourcesProvider);
         buttonsRecyclerView.setAdaptiveOverScroll();
 
         buttonsRecyclerViewWrapper.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
@@ -3059,7 +3072,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         captionLimitView.setScaleProperty(0.6f);
         captionLimitView.setVisibility(View.GONE);
         captionLimitView.setTextSize(dp(15));
-        captionLimitView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        ThemeBind.textColor(captionLimitView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
         captionLimitView.setTypeface(AndroidUtilities.bold());
         captionLimitView.setGravity(Gravity.CENTER);
         captionContainer.addView(captionLimitView, LayoutHelper.createFrame(56, 20, Gravity.BOTTOM | Gravity.RIGHT, 3, 0, 14, 78));
@@ -3263,9 +3276,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                     captionLimitView.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(100).start();
                     if (beforeLimit < 0) {
                         sendButtonEnabledLocal = false;
-                        captionLimitView.setTextColor(getThemedColor(Theme.key_text_RedRegular));
+                        ThemeBind.textColor(captionLimitView, Theme.key_text_RedRegular, ChatAttachAlert.this.resourcesProvider);
                     } else {
-                        captionLimitView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+                        ThemeBind.textColor(captionLimitView, Theme.key_windowBackgroundWhiteGrayText, ChatAttachAlert.this.resourcesProvider);
                     }
                     topCaptionLimitView.setText(LocaleController.formatNumber(beforeLimit, ','), false);
                     topCaptionLimitView.setAlpha(1.0f);
@@ -3404,9 +3417,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                     topCaptionLimitView.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(100).start();
                     if (beforeLimit < 0) {
                         sendButtonEnabledLocal = false;
-                        topCaptionLimitView.setTextColor(getThemedColor(Theme.key_text_RedRegular));
+                        ThemeBind.textColor(topCaptionLimitView, Theme.key_text_RedRegular, ChatAttachAlert.this.resourcesProvider);
                     } else {
-                        topCaptionLimitView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+                        ThemeBind.textColor(topCaptionLimitView, Theme.key_windowBackgroundWhiteGrayText, ChatAttachAlert.this.resourcesProvider);
                     }
                     captionLimitView.setText(LocaleController.formatNumber(beforeLimit, ','), false);
                     captionLimitView.setAlpha(1.0f);
@@ -3451,7 +3464,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         topCaptionLimitView.setScaleProperty(0.6f);
         topCaptionLimitView.setVisibility(View.GONE);
         topCaptionLimitView.setTextSize(dp(15));
-        topCaptionLimitView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        ThemeBind.textColor(topCaptionLimitView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
         topCaptionLimitView.setTypeface(AndroidUtilities.bold());
         topCaptionLimitView.setGravity(Gravity.CENTER);
         topCaptionLimitView.setAllowCancel(true);
@@ -3460,7 +3473,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         topCommentMoveButton = new ImageView(context);
         topCommentMoveButton.setScaleType(ImageView.ScaleType.CENTER);
         topCommentMoveButton.setImageResource(R.drawable.menu_link_below);
-        topCommentMoveButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_messagePanelIcons), PorterDuff.Mode.SRC_IN));
+        ThemeBind.colorFilter(topCommentMoveButton, Theme.key_chat_messagePanelIcons, resourcesProvider, PorterDuff.Mode.SRC_IN);
         topCommentTextView.addView(topCommentMoveButton, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 60, 0));
         topCommentMoveButton.setOnClickListener(v -> {
             if (captionAbove) {
@@ -4217,6 +4230,24 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         return commentTextViewLocation[1];
     }
 
+    // External pickers keep the text being edited as the caption, without this sheet's send-time limit check
+    public boolean checkEditingCaptionLimit() {
+        if (editingMessageObject == null || currentLimit - codepointCount >= 0) {
+            return true;
+        }
+        if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && MessagesController.getInstance(currentAccount).captionLengthLimitPremium > codepointCount) {
+            BulletinFactory.of(sizeNotifierFrameLayout, resourcesProvider).createCaptionLimitBulletin(MessagesController.getInstance(currentAccount).captionLengthLimitPremium, () -> {
+                dismiss(true);
+                if (baseFragment != null) {
+                    baseFragment.presentFragment(new PremiumPreviewFragment("caption_limit"));
+                }
+            }).show();
+        } else {
+            BulletinFactory.of(sizeNotifierFrameLayout, resourcesProvider).createErrorBulletin(getString(R.string.TooLongError), resourcesProvider).show();
+        }
+        return false;
+    }
+
     private void showCaptionLimitBulletin(BaseFragment parentFragment) {
         if (!(parentFragment instanceof ChatActivity) || !ChatObject.isChannelAndNotMegaGroup(((ChatActivity) parentFragment).getCurrentChat())) {
             return;
@@ -4525,6 +4556,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         }
         int index = containerView.indexOfChild(currentAttachLayout);
         if (nextAttachLayout.getParent() != containerView) {
+            refreshDetachedLayoutColors(nextAttachLayout);
             containerView.addView(nextAttachLayout, nextAttachLayout == locationLayout ? index : index + 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
 
@@ -4572,11 +4604,13 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                                 updateSelectedPosition(1);
                             }
                             nextAttachLayout.onContainerTranslationUpdated(currentPanTranslationY);
+                            glassEngine.invalidate();
                             containerView.invalidate();
                         });
                         springAnimation.addEndListener((animation1, canceled, value, velocity) -> {
                             nextAttachLayout.setTranslationY(0);
                             nextAttachLayout.onContainerTranslationUpdated(currentPanTranslationY);
+                            glassEngine.invalidate();
                             containerView.invalidate();
                             onEnd.run();
                             updateSelectedPosition(0);
@@ -4646,6 +4680,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                         nextAttachLayout.onHideShowProgress(1f);
                         currentAttachLayout.onContainerTranslationUpdated(currentPanTranslationY);
                         nextAttachLayout.onContainerTranslationUpdated(currentPanTranslationY);
+                        glassEngine.invalidate();
                         containerView.invalidate();
                         actionBar.setTag(showActionBar ? 1 : null);
                         onEnd.run();
@@ -4664,6 +4699,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                 currentAttachLayout.onContainerTranslationUpdated(currentPanTranslationY);
                 nextAttachLayout.onContainerTranslationUpdated(currentPanTranslationY);
                 containerView.invalidate();
+                glassEngine.invalidate();
                 ATTACH_ALERT_LAYOUT_TRANSLATION.set(currentAttachLayout, 1.0f);
                 actionBar.setTag(showActionBar ? 1 : null);
                 onEnd.run();
@@ -4708,8 +4744,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     public void onRequestPermissionsResultFragment(int requestCode, String[] permissions, int[] grantResults) {
         if (requestCode == BasePermissionsActivity.REQUEST_CODE_ATTACH_CONTACT && grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             openContactsLayout();
-        } else if (requestCode == 30 && locationLayout != null && currentAttachLayout == locationLayout && isShowing()) {
-            locationLayout.openShareLiveLocation();
         }
     }
 
@@ -5349,6 +5383,47 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         return descriptions;
     }
 
+    private int lastOptionsItemColor, lastItemsIconColor;
+    private boolean itemsIconColorApplied;
+
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        try {
+            checkColors();
+            final int optionsColor = getThemedColor(Theme.key_dialogTextBlack);
+            if (optionsItem != null && optionsColor != lastOptionsItemColor) {
+                lastOptionsItemColor = optionsColor;
+                optionsItem.setIconColor(optionsColor);
+            }
+
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * A layout that was detached (another attach tab shown) while the theme changed missed those updates: the theme walk only
+     * reaches views attached to a window. Recolor it once when it is attached again (nothing to do if no theme pass happened).
+     */
+    private void refreshDetachedLayoutColors(AttachAlertLayout layout) {
+        if (layout == null) {
+            return;
+        }
+        final int generation = ThemeBind.generation();
+        final Object tag = layout.getTag(R.id.theme_generation);
+        if (tag instanceof Integer && (Integer) tag == generation) {
+            return;
+        }
+        layout.setTag(R.id.theme_generation, generation);
+        try {
+            ThemeBind.updateTree(layout, true);
+            layout.checkColors();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     public void checkColors() {
         if (buttonsRecyclerView == null) {
             return;
@@ -5357,23 +5432,31 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         for (int a = 0; a < count; a++) {
             applyAttachButtonColors(buttonsRecyclerView.getChildAt(a));
         }
-        selectedTextView.setTextColor(forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItems) : getThemedColor(Theme.key_dialogTextBlack));
-        mediaPreviewTextView.setTextColor(forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItems) : getThemedColor(Theme.key_dialogTextBlack));
+        ThemeBind.textColor(selectedTextView, forceDarkTheme ? Theme.key_voipgroup_actionBarItems : Theme.key_dialogTextBlack, resourcesProvider);
+        ThemeBind.textColor(mediaPreviewTextView, forceDarkTheme ? Theme.key_voipgroup_actionBarItems : Theme.key_dialogTextBlack, resourcesProvider);
 
         doneItem.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader));
 
-        selectedMenuItem.setIconColor(forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItems) : getThemedColor(Theme.key_dialogTextBlack));
+        final int itemsIconColor = forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItems) : getThemedColor(Theme.key_dialogTextBlack);
+        final boolean itemsIconColorChanged = !itemsIconColorApplied || itemsIconColor != lastItemsIconColor;
+        itemsIconColorApplied = true;
+        lastItemsIconColor = itemsIconColor;
+        if (itemsIconColorChanged) {
+            selectedMenuItem.setIconColor(itemsIconColor);
+        }
         Theme.setDrawableColor(selectedMenuItem.getBackground(), forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItemsSelector) : getThemedColor(Theme.key_dialogButtonSelector));
         selectedMenuItem.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false);
         selectedMenuItem.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), true);
         selectedMenuItem.redrawPopup(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));
 
-        if (motionItem != null) {
-            motionItem.setIconColor(forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItems) : getThemedColor(Theme.key_dialogTextBlack));
+        if (motionItem != null && itemsIconColorChanged) {
+            motionItem.setIconColor(itemsIconColor);
         }
 
         if (searchItem != null) {
-            searchItem.setIconColor(forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItems) : getThemedColor(Theme.key_dialogTextBlack));
+            if (itemsIconColorChanged) {
+                searchItem.setIconColor(itemsIconColor);
+            }
             Theme.setDrawableColor(searchItem.getBackground(), forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItemsSelector) : getThemedColor(Theme.key_dialogButtonSelector));
         }
 
@@ -5410,7 +5493,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             AndroidUtilities.setNavigationBarColor(this, getThemedColor(Theme.key_dialogBackground), false);
             AndroidUtilities.setLightNavigationBar(this, AndroidUtilities.computePerceivedBrightness(navBarColor) > 0.721);
         } else {
-            fixNavigationBar(getThemedColor(Theme.key_dialogBackground));
+            fixNavigationBarKey(Theme.key_dialogBackground);
         }
     }
 
@@ -5961,6 +6044,12 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             }
         }
 
+        if (isStickerMode) {
+            // the picked photo is only the source of a new sticker and is never sent to the chat
+            photosEnabled = true;
+            videosEnabled = true;
+        }
+
         if (restrictEphemeralMessageTypes) {
             pollsEnabled = false;
             todoEnabled = false;
@@ -6041,6 +6130,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             currentAttachLayout = layoutToSet;
             setAllowNestedScroll(true);
             if (currentAttachLayout.getParent() == null) {
+                refreshDetachedLayoutColors(currentAttachLayout);
                 containerView.addView(currentAttachLayout, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             }
             layoutToSet.setAlpha(1.0f);
@@ -6876,7 +6966,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             dialog.show();
             TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
             if (button != null) {
-                button.setTextColor(getThemedColor(Theme.key_text_RedBold));
+                ThemeBind.textColor(button, Theme.key_text_RedBold, resourcesProvider);
             }
             return;
         }

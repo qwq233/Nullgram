@@ -335,6 +335,7 @@ public class ThemeColors {
         defaultColors[key_chat_inBubble] = 0xffffffff;
         defaultColors[key_chat_inBubbleSelected] = 0xffecf7fd;
         defaultColors[key_chat_inBubbleShadow] = 0xff1d3753;
+        defaultColors[key_chat_outSpokenWord] = 0xff78c272;
         defaultColors[key_chat_outBubble] = 0xffefffde;
         defaultColors[key_chat_outBubbleGradientSelectedOverlay] = 0x14000000;
         defaultColors[key_chat_outBubbleSelected] = 0xffd9f7c5;
@@ -1220,6 +1221,7 @@ public class ThemeColors {
         colorKeysMap.put(key_chat_inGreenCall, "chat_inDownCall");
         colorKeysMap.put(key_chat_outGreenCall, "chat_outUpCall");
         colorKeysMap.put(key_chat_inBubble, "chat_inBubble");
+        colorKeysMap.put(key_chat_outSpokenWord, "chat_outSpokenWord");
         colorKeysMap.put(key_chat_inBubbleSelected, "chat_inBubbleSelected");
         colorKeysMap.put(key_chat_inBubbleSelectedOverlay, "chat_inBubbleSelectedOverlay");
         colorKeysMap.put(key_chat_inBubbleShadow, "chat_inBubbleShadow");

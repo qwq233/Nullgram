@@ -152,11 +152,12 @@ class BotButton {
             loadingRect.inset(AndroidUtilities.dpf2(.625f), AndroidUtilities.dpf2(.625f));
             loadingDrawable.setRadii(radii);
             loadingDrawable.setBounds(loadingRect);
+            final int loadingColor = Theme.getColor(Theme.key_chat_serviceBackgroundSelector, resourcesProvider);
             loadingDrawable.setColors(
-                Theme.multAlpha(Theme.getColor(Theme.key_chat_serviceBackgroundSelector, resourcesProvider), 1f),
-                Theme.multAlpha(Theme.getColor(Theme.key_chat_serviceBackgroundSelector, resourcesProvider), 2.5f),
-                Theme.multAlpha(Theme.getColor(Theme.key_chat_serviceBackgroundSelector, resourcesProvider), 3f),
-                Theme.multAlpha(Theme.getColor(Theme.key_chat_serviceBackgroundSelector, resourcesProvider), 10f)
+                Theme.multAlpha(loadingColor, 1f),
+                Theme.multAlpha(loadingColor, 2.5f),
+                Theme.multAlpha(loadingColor, 3f),
+                Theme.multAlpha(loadingColor, 10f)
             );
             loadingDrawable.setAlpha(0xFF);
             loadingDrawable.draw(canvas);

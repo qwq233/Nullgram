@@ -10,11 +10,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
@@ -55,7 +57,7 @@ public class AudioRecorderSettingsActivity extends BaseFragment {
         });
 
         FrameLayout frameLayout = new FrameLayout(context);
-        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
         fragmentView = frameLayout;
 
         listView = new RecyclerListView(context);
@@ -72,11 +74,11 @@ public class AudioRecorderSettingsActivity extends BaseFragment {
 
     private void onRowClicked(int position) {
         if (position == ROW_ENABLED) {
-            SharedSettings.audioRecorderV2Enabled.toggle();
+            SharedSettings.audioRecorderV2Enabled.set(!MediaController.shouldUseAudioRecorderV2(currentAccount));
             adapter.notifyDataSetChanged();
             return;
         }
-        if (!SharedSettings.audioRecorderV2Enabled.get()) {
+        if (!MediaController.shouldUseAudioRecorderV2(currentAccount)) {
             return;
         }
         if (position == ROW_NOISE_SUPPRESSION) {
@@ -126,7 +128,7 @@ public class AudioRecorderSettingsActivity extends BaseFragment {
             if (position == ROW_ENABLED) {
                 return true;
             }
-            return SharedSettings.audioRecorderV2Enabled.get()
+            return MediaController.shouldUseAudioRecorderV2(currentAccount)
                     && position == ROW_NOISE_SUPPRESSION;
         }
 
@@ -158,11 +160,9 @@ public class AudioRecorderSettingsActivity extends BaseFragment {
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-            boolean enabled = SharedSettings.audioRecorderV2Enabled.get();
+            boolean enabled = MediaController.shouldUseAudioRecorderV2(currentAccount);
             if (holder.getItemViewType() == TYPE_HEADER) {
-                ((HeaderCell) holder.itemView).setText(
-                        LocaleController.getString(R.string.AudioRecorderGeneral)
-                );
+                ((HeaderCell) holder.itemView).setText(LocaleController.getString(R.string.AudioRecorderGeneral));
             } else if (holder.getItemViewType() == TYPE_CHECK) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
                 cell.setTextAndCheck(
@@ -201,4 +201,5 @@ public class AudioRecorderSettingsActivity extends BaseFragment {
             return TYPE_INFO;
         }
     }
+
 }

@@ -915,16 +915,15 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
                 zoomInItem.setAlpha(zoomInItem.isEnabled() ? 1f : .5f);
             }
 
-            int count = sharedMediaLayout.getStoriesCount(SharedMediaLayout.TAB_STORIES);
+            final int primaryTab = type == TYPE_STORIES ? SharedMediaLayout.TAB_STORIES : id;
+            int count = sharedMediaLayout.getStoriesCount(primaryTab);
             if (count > 0) {
                 if (type == TYPE_STORIES_SEARCH) {
-                    if (TextUtils.isEmpty(subtitleTextView[0].getText())) {
-                        showSubtitle(0, true, true);
-                        subtitleTextView[0].setText(LocaleController.formatPluralStringSpaced("FoundStories", count), animated);
-                    }
+                    subtitleTextView[0].setText(LocaleController.formatPluralStringSpaced("FoundStories", count), animated);
                 } else {
                     showSubtitle(0, true, true);
-                    subtitleTextView[0].setText(LocaleController.formatPluralString("ProfileMyStoriesCount", count), animated);
+                    final String countKey = primaryTab == SharedMediaLayout.TAB_ARCHIVED_STORIES ? "ProfileStoriesArchiveCount" : "ProfileMyStoriesCount";
+                    subtitleTextView[0].setText(LocaleController.formatPluralString(countKey, count), animated);
                 }
             } else {
                 showSubtitle(0, false, true);
@@ -1003,6 +1002,12 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         } else if (id == SharedMediaLayout.TAB_GIF) {
             showSubtitle(i, true, true);
             subtitleTextView[i].setText(LocaleController.formatPluralString("GIFs", mediaCount[MediaDataController.MEDIA_GIF]), animated);
+        } else if (id == SharedMediaLayout.TAB_POLL) {
+            final int count = mediaCount.length > MediaDataController.MEDIA_POLL ? mediaCount[MediaDataController.MEDIA_POLL] : -1;
+            showSubtitle(i, count >= 0, true);
+            if (count >= 0) {
+                subtitleTextView[i].setText(LocaleController.formatPluralString("ProfilePollsCount", count), animated);
+            }
         } else if (id == SharedMediaLayout.TAB_RECOMMENDED_CHANNELS) {
             showSubtitle(i, true, true);
             MessagesController.ChannelRecommendations rec = MessagesController.getInstance(currentAccount).getChannelRecommendations(dialogId);

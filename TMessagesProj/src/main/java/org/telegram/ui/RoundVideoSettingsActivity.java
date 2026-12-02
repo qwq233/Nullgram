@@ -17,10 +17,12 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Components.InstantCameraViewBase;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.utils.recorder.round.RoundVideoSession;
@@ -69,7 +71,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
         });
 
         FrameLayout frameLayout = new FrameLayout(context);
-        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
         fragmentView = frameLayout;
 
         listView = new RecyclerListView(context);
@@ -86,11 +88,11 @@ public class RoundVideoSettingsActivity extends BaseFragment {
 
     private void onRowClicked(int position) {
         if (position == ROW_ENABLED) {
-            SharedSettings.roundVideoCamera2Enabled.set(!SharedSettings.roundVideoCamera2Enabled.get());
+            SharedSettings.roundVideoCamera2Enabled.set(!InstantCameraViewBase.isCamera2Enabled(currentAccount));
             adapter.notifyDataSetChanged();
             return;
         }
-        if (!SharedSettings.roundVideoCamera2Enabled.get()) {
+        if (!InstantCameraViewBase.isCamera2Enabled(currentAccount)) {
             return;
         }
         if (position == ROW_OUTPUT_RESOLUTION) {
@@ -188,7 +190,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
             if (position == ROW_ENABLED) {
                 return true;
             }
-            if (!SharedSettings.roundVideoCamera2Enabled.get()) {
+            if (!InstantCameraViewBase.isCamera2Enabled(currentAccount)) {
                 return false;
             }
             return position == ROW_OUTPUT_RESOLUTION
@@ -225,7 +227,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-            boolean enabled = SharedSettings.roundVideoCamera2Enabled.get();
+            boolean enabled = InstantCameraViewBase.isCamera2Enabled(currentAccount);
             if (holder.getItemViewType() == TYPE_HEADER) {
                 HeaderCell cell = (HeaderCell) holder.itemView;
                 cell.setText(position == ROW_GENERAL_HEADER

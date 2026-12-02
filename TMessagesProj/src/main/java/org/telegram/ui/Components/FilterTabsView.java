@@ -19,6 +19,9 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.ActionBar.ThemeBind;
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -48,6 +51,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ImageView;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
@@ -1151,7 +1158,7 @@ public class FilterTabsView extends FrameLayout {
         listView.setItemAnimator(itemAnimator);
         listView.setSelectorType(8);
         listView.setSelectorRadius(6);
-        listView.setSelectorDrawableColor(Theme.getColor(selectorColorKey, resourcesProvider));
+        ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false) {
 
             @Override
@@ -1234,7 +1241,133 @@ public class FilterTabsView extends FrameLayout {
             }
         });
         listView.setAdaptiveOverScroll();
-        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TABS_HEIGHT_DP, Gravity.TOP));
+    }
+
+    // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
+    public static final int TABS_HEIGHT_DP = 36;
+    public static final int UNREAD_ONLY_BANNER_HEIGHT_DP = 48;
+
+    private UnreadOnlyBanner unreadOnlyBanner;
+    private boolean unreadOnlyBannerVisible;
+    private float unreadOnlyBannerProgress;
+    private ValueAnimator unreadOnlyBannerAnimator;
+    private Runnable onUnreadOnlyBannerClick;
+    private Runnable onUnreadOnlyBannerHeightChanged;
+
+    private class UnreadOnlyBanner extends FrameLayout {
+        private final ImageView iconView;
+        private final TextView titleView;
+        private final TextView subtitleView;
+
+        UnreadOnlyBanner(Context context) {
+            super(context);
+            iconView = new ImageView(context);
+            iconView.setScaleType(ImageView.ScaleType.CENTER);
+            iconView.setImageResource(R.drawable.msg_markunread);
+            addView(iconView, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.CENTER_VERTICAL, 6, 0, 0, 0));
+
+            final LinearLayout textLayout = new LinearLayout(context);
+            textLayout.setOrientation(LinearLayout.VERTICAL);
+            textLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+
+            titleView = new TextView(context);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            titleView.setTypeface(AndroidUtilities.bold());
+            titleView.setSingleLine();
+            titleView.setEllipsize(TextUtils.TruncateAt.END);
+            titleView.setText(LocaleController.getString(R.string.FilterShowAllChats));
+            textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+
+            subtitleView = new TextView(context);
+            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            subtitleView.setSingleLine();
+            subtitleView.setEllipsize(TextUtils.TruncateAt.END);
+            subtitleView.setText(LocaleController.getString(R.string.FilterUnreadOnlyShown));
+            textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 1, 0, 0));
+
+            addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 56, 0, 56, 0));
+
+            setContentDescription(LocaleController.getString(R.string.FilterShowAllChats) + ", " + LocaleController.getString(R.string.FilterUnreadOnlyShown));
+            setOnClickListener(v -> {
+                if (unreadOnlyBannerVisible && onUnreadOnlyBannerClick != null) {
+                    onUnreadOnlyBannerClick.run();
+                }
+            });
+            updateColors();
+        }
+
+        void updateColors() {
+            final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            iconView.setColorFilter(new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN));
+            titleView.setTextColor(textColor);
+            subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+            setBackground(Theme.getSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), false));
+        }
+    }
+
+    public void setOnUnreadOnlyBannerListeners(Runnable onClick, Runnable onHeightChanged) {
+        onUnreadOnlyBannerClick = onClick;
+        onUnreadOnlyBannerHeightChanged = onHeightChanged;
+    }
+
+    public void setUnreadOnlyBannerVisible(boolean visible, boolean animated) {
+        if (unreadOnlyBannerVisible == visible && (animated || unreadOnlyBannerAnimator == null)) {
+            return;
+        }
+        unreadOnlyBannerVisible = visible;
+        if (visible && unreadOnlyBanner == null) {
+            unreadOnlyBanner = new UnreadOnlyBanner(getContext());
+            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, TABS_HEIGHT_DP, 0, 0));
+        }
+        if (unreadOnlyBannerAnimator != null) {
+            unreadOnlyBannerAnimator.cancel();
+            unreadOnlyBannerAnimator = null;
+        }
+        final float to = visible ? 1f : 0f;
+        if (!animated || unreadOnlyBannerProgress == to) {
+            setUnreadOnlyBannerProgress(to);
+            return;
+        }
+        unreadOnlyBannerAnimator = ValueAnimator.ofFloat(unreadOnlyBannerProgress, to);
+        unreadOnlyBannerAnimator.addUpdateListener(a -> setUnreadOnlyBannerProgress((float) a.getAnimatedValue()));
+        unreadOnlyBannerAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (unreadOnlyBannerAnimator == animation) {
+                    unreadOnlyBannerAnimator = null;
+                }
+            }
+        });
+        unreadOnlyBannerAnimator.setDuration(320);
+        unreadOnlyBannerAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        unreadOnlyBannerAnimator.start();
+    }
+
+    private void setUnreadOnlyBannerProgress(float progress) {
+        if (unreadOnlyBannerProgress == progress) {
+            return;
+        }
+        unreadOnlyBannerProgress = progress;
+        if (unreadOnlyBanner != null) {
+            unreadOnlyBanner.setAlpha(progress);
+            unreadOnlyBanner.setVisibility(progress > 0 ? VISIBLE : GONE);
+            unreadOnlyBanner.setClickable(unreadOnlyBannerVisible);
+        }
+        requestLayout();
+        invalidate();
+        if (onUnreadOnlyBannerHeightChanged != null) {
+            onUnreadOnlyBannerHeightChanged.run();
+        }
+    }
+
+    public boolean isUnreadOnlyBannerVisible() {
+        return unreadOnlyBannerVisible;
+    }
+
+    /** the animated extra height of the pill taken by the banner, px */
+    public float getUnreadOnlyBannerHeight() {
+        return dp(UNREAD_ONLY_BANNER_HEIGHT_DP) * unreadOnlyBannerProgress;
     }
 
     public void setDelegate(FilterTabsViewDelegate filterTabsViewDelegate) {
@@ -1380,7 +1513,7 @@ public class FilterTabsView extends FrameLayout {
         activeTextColorKey = active;
         unactiveTextColorKey = unactive;
         selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
-        listView.setSelectorDrawableColor(Theme.getColor(selector, resourcesProvider));
+        ThemeBind.listSelectorColor(listView, selector, resourcesProvider);
 
         listView.invalidateViews();
         listView.invalidate();
@@ -1396,7 +1529,7 @@ public class FilterTabsView extends FrameLayout {
         aUnactiveTextColorKey = unactive;
         aBackgroundColorKey = background;
         selectorColorKey = selector;
-        listView.setSelectorDrawableColor(Theme.getColor(selectorColorKey, resourcesProvider));
+        ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
 
         colorChangeAnimator = new AnimatorSet();
         colorChangeAnimator.playTogether(ObjectAnimator.ofFloat(this, COLORS, 0.0f, 1.0f));
@@ -1587,7 +1720,8 @@ public class FilterTabsView extends FrameLayout {
                 invalidated = false;
             }
         }
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 
     private Tab findDefaultTab() {
@@ -1979,7 +2113,7 @@ public class FilterTabsView extends FrameLayout {
             if (actionState != ItemTouchHelper.ACTION_STATE_IDLE) {
                 listView.cancelClickRunnables(false);
                 viewHolder.itemView.setPressed(true);
-                viewHolder.itemView.setBackgroundColor(Theme.getColor(backgroundColorKey, resourcesProvider));
+                ThemeBind.backgroundColor(viewHolder.itemView, backgroundColorKey, resourcesProvider);
             } else {
                 AndroidUtilities.cancelRunOnUIThread(resetDefaultPosition);
                 AndroidUtilities.runOnUIThread(resetDefaultPosition, 320);

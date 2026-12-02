@@ -88,6 +88,7 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-config = { module = "com.google.firebase:firebase-config" }
 firebase-crashlytics-ndk = { module = "com.google.firebase:firebase-crashlytics-ndk" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+firebase-pnv = { module = "com.google.firebase:firebase-pnv" }
 firebase-appindexing = { module = "com.google.firebase:firebase-appindexing", version.ref = "firebaseAppIndexing" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }

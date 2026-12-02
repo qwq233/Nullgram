@@ -23,6 +23,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import org.telegram.messenger.FileLog;
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -43,6 +44,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -54,17 +56,18 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.Components.CrossfadeDrawable;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Adapters.SearchAdapterHelper;
 import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.Cells.TextCheckCell2;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CircularProgressDrawable;
 import org.telegram.ui.Components.ColoredImageSpan;
-import org.telegram.ui.Components.CrossfadeDrawable;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
@@ -80,6 +83,8 @@ public class ChatbotsActivity extends BaseFragment {
     private static final int done_button = 1;
     private CrossfadeDrawable doneButtonDrawable;
     private ActionBarMenuItem doneButton;
+    private boolean saving;
+    private CircularProgressDrawable emptyLoadingProgressDrawable;
 
     private UniversalRecyclerView listView;
 
@@ -120,14 +125,14 @@ public class ChatbotsActivity extends BaseFragment {
         checkDone(false);
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
 
         LinearLayout content = new LinearLayout(getContext());
         content.setOrientation(LinearLayout.HORIZONTAL);
         editText = new EditTextBoldCursor(getContext());
         editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
-        editText.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
-        editText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        ThemeBind.hintTextColor(editText, Theme.key_windowBackgroundWhiteHintText);
+        ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText);
         editText.setBackgroundDrawable(null);
         editText.setMaxLines(1);
         editText.setLines(1);
@@ -137,7 +142,7 @@ public class ChatbotsActivity extends BaseFragment {
         editText.setInputType(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
         editText.setImeOptions(EditorInfo.IME_ACTION_DONE);
         editText.setHint(getString(R.string.BusinessBotLink));
-        editText.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        ThemeBind.cursorColor(editText, Theme.key_windowBackgroundWhiteBlackText);
         editText.setCursorSize(dp(19));
         editText.setCursorWidth(1.5f);
         editText.setOnEditorActionListener((textView, i, keyEvent) -> {
@@ -174,9 +179,9 @@ public class ChatbotsActivity extends BaseFragment {
         });
         editTextContainer = new FrameLayout(context);
         editTextContainer.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, 21, 15, 21, 15));
-        editTextContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(editTextContainer, Theme.key_windowBackgroundWhite, getResourceProvider());
         editTextDivider = new View(context);
-        editTextDivider.setBackgroundColor(getThemedColor(Theme.key_divider));
+        ThemeBind.backgroundColor(editTextDivider, Theme.key_divider, getResourceProvider());
         editTextContainer.addView(editTextDivider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1f / AndroidUtilities.density, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, (LocaleController.isRTL ? 0 : 21), 0, (LocaleController.isRTL ? 21 : 0), 0));
 
         emptyView = new FrameLayout(context) {
@@ -185,12 +190,12 @@ public class ChatbotsActivity extends BaseFragment {
                 super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(58), MeasureSpec.EXACTLY));
             }
         };
-        emptyView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(emptyView, Theme.key_windowBackgroundWhite, getResourceProvider());
 
         emptyViewText = new TextView(context);
         emptyViewText.setText(getString(R.string.BusinessBotNotFound));
         emptyViewText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        emptyViewText.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        ThemeBind.textColor(emptyViewText, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());
         emptyView.addView(emptyViewText, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         emptyViewLoading = new ImageView(context);
@@ -206,6 +211,7 @@ public class ChatbotsActivity extends BaseFragment {
         };
         emptyViewLoading.setScaleType(ImageView.ScaleType.CENTER);
         emptyViewLoading.setImageDrawable(progressDrawable);
+        emptyLoadingProgressDrawable = progressDrawable;
         emptyView.addView(emptyViewLoading, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
         emptyViewLoading.setAlpha(0f);
         emptyViewLoading.setTranslationY(dp(8));
@@ -410,6 +416,7 @@ public class ChatbotsActivity extends BaseFragment {
                     .setChecked(rights.reply && rights.read_messages && rights.delete_received_messages && rights.delete_sent_messages)
                     .setCollapsed(!expandedMessagesSection)
                     .setClickCallback(v -> {
+                        if (saving) return;
                         if (rights.reply && rights.read_messages && rights.delete_received_messages && rights.delete_sent_messages) {
                             rights.reply = rights.read_messages = rights.delete_received_messages = rights.delete_sent_messages = false;
                         } else {
@@ -454,6 +461,7 @@ public class ChatbotsActivity extends BaseFragment {
                     .setChecked(rights.edit_name && rights.edit_bio && rights.edit_profile_photo && rights.edit_username)
                     .setCollapsed(!expandedProfileSection)
                     .setClickCallback(v -> {
+                        if (saving) return;
                         if (rights.edit_name && rights.edit_bio && rights.edit_profile_photo && rights.edit_username) {
                             rights.edit_name = rights.edit_bio = rights.edit_profile_photo = rights.edit_username = false;
                             listView.adapter.update(true);
@@ -496,6 +504,7 @@ public class ChatbotsActivity extends BaseFragment {
                     .setChecked(rights.view_gifts && rights.sell_gifts && rights.change_gift_settings && rights.transfer_and_upgrade_gifts && rights.transfer_stars)
                     .setCollapsed(!expandedGiftsSection)
                     .setClickCallback(v -> {
+                        if (saving) return;
                         if (rights.view_gifts && rights.sell_gifts && rights.change_gift_settings && rights.transfer_and_upgrade_gifts && rights.transfer_stars) {
                             rights.view_gifts = rights.sell_gifts = rights.change_gift_settings = rights.transfer_and_upgrade_gifts = rights.transfer_stars = false;
                             listView.adapter.update(true);
@@ -554,7 +563,7 @@ public class ChatbotsActivity extends BaseFragment {
     }
 
     private void onClick(UItem item, View view, int position, float x, float y) {
-        if (!item.enabled) return;
+        if (saving || !item.enabled) return;
         if (recipientsHelper.onClick(item)) return;
         if (item.id == RADIO_EXCLUDE) {
             recipientsHelper.setExclude(exclude = true);
@@ -673,13 +682,14 @@ public class ChatbotsActivity extends BaseFragment {
     }
 
     private void clear(View view) {
+        if (saving) return;
         selectedBot = null;
         listView.adapter.update(true);
         checkDone(true);
     }
 
     private void processDone() {
-        if (doneButtonDrawable.getProgress() > 0f) return;
+        if (saving) return;
 
         if (!hasChanges()) {
             finishFragment();
@@ -692,7 +702,7 @@ public class ChatbotsActivity extends BaseFragment {
 
         final boolean changedBot = selectedBot != null && (currentBot == null || currentBot.bot_id != selectedBot.id);
         final TLRPC.User newBot = selectedBot;
-        final ArrayList<TLObject> requests = new ArrayList<>();
+        final ArrayList<TL_account.updateConnectedBot> requests = new ArrayList<>();
 
         if (currentBot != null && (selectedBot == null || currentBot.bot_id != selectedBot.id)) {
             final TL_account.updateConnectedBot req = new TL_account.updateConnectedBot();
@@ -705,16 +715,10 @@ public class ChatbotsActivity extends BaseFragment {
         if (selectedBot != null) {
             final TL_account.updateConnectedBot req = new TL_account.updateConnectedBot();
             req.deleted = false;
-            req.rights = rights;
+            req.rights = TL_account.TL_businessBotRights.clone(rights);
             req.bot = getMessagesController().getInputUser(selectedBot);
             req.recipients = recipientsHelper.getBotInputValue();
             requests.add(req);
-
-            if (currentBot != null) {
-                currentBot.bot_id = selectedBot.id;
-                currentBot.recipients = recipientsHelper.getBotValue();
-                currentBot.rights = rights;
-            }
         }
 
         if (requests.isEmpty()) {
@@ -722,46 +726,57 @@ public class ChatbotsActivity extends BaseFragment {
             return;
         }
 
-        final int[] requestsReceived = new int[] { 0 };
-        for (int i = 0; i < requests.size(); ++i) {
-            getConnectionsManager().sendRequest(requests.get(i), (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                if (err != null) {
-                    doneButtonDrawable.animateToProgress(0f);
-                    BulletinFactory.showError(err);
-                } else if (res instanceof TLRPC.TL_boolFalse) {
-                    doneButtonDrawable.animateToProgress(0f);
-                    BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
-                } else {
-                    if (res instanceof TLRPC.Updates) {
-                        Utilities.stageQueue.postRunnable(() -> {
-                            MessagesController.getInstance(currentAccount).processUpdates((TLRPC.Updates) res, false);
-                        });
-                    }
-                    requestsReceived[0]++;
-                    if (requestsReceived[0] == requests.size()) {
-                        BusinessChatbotController.getInstance(currentAccount).invalidate(true);
-                        getMessagesController().clearFullUsers();
-                        finishFragment();
-
-                        if (changedBot && newBot != null) {
-                            final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-                            if (lastFragment != null) {
-                                BulletinFactory.of(lastFragment)
-                                    .createSimpleBulletin(R.raw.contact_check, formatString(R.string.BusinessBotDone, UserObject.getUserName(newBot)))
-                                    .show();
-                            }
-                        } else if (newBot != null) {
-                            final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-                            if (lastFragment != null) {
-                                BulletinFactory.of(lastFragment)
-                                    .createSimpleBulletin(R.raw.contact_check, formatString(R.string.BusinessBotUpdated, UserObject.getUserName(newBot)))
-                                    .show();
-                            }
-                        }
-                    }
+        saving = true;
+        editText.setEnabled(false);
+        doneButtonDrawable.animateToProgress(1f);
+        sendBotChanges(requests, 0, () -> {
+            BusinessChatbotController.getInstance(currentAccount).invalidate(true);
+            getMessagesController().clearFullUsers();
+            finishFragment();
+            if (newBot != null) {
+                final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+                if (lastFragment != null) {
+                    BulletinFactory.of(lastFragment).createSimpleBulletin(R.raw.contact_check,
+                        formatString(changedBot ? R.string.BusinessBotDone : R.string.BusinessBotUpdated, UserObject.getUserName(newBot))).show();
                 }
-            }));
-        }
+            }
+        });
+    }
+
+    private void sendBotChanges(ArrayList<TL_account.updateConnectedBot> requests, int index, Runnable onComplete) {
+        final TL_account.updateConnectedBot request = requests.get(index);
+        getConnectionsManager().sendRequest(request, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+            if (err != null || res instanceof TLRPC.TL_boolFalse) {
+                saving = false;
+                editText.setEnabled(true);
+                doneButtonDrawable.animateToProgress(0f);
+                if (index > 0) {
+                    BusinessChatbotController.getInstance(currentAccount).invalidate(true);
+                    getMessagesController().clearFullUsers();
+                }
+                checkDone(true);
+                if (err != null) {
+                    BulletinFactory.showError(err);
+                } else {
+                    BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
+                }
+                return;
+            }
+            if (res instanceof TLRPC.Updates) {
+                Utilities.stageQueue.postRunnable(() -> getMessagesController().processUpdates((TLRPC.Updates) res, false));
+            }
+            if (request.deleted) {
+                currentBot = null;
+            }
+            if (index + 1 < requests.size()) {
+                sendBotChanges(requests, index + 1, onComplete);
+            } else {
+                onComplete.run();
+                saving = false;
+                doneButtonDrawable.animateToProgress(0f);
+                editText.setEnabled(true);
+            }
+        }));
     }
 
     private boolean loading;
@@ -812,6 +827,9 @@ public class ChatbotsActivity extends BaseFragment {
 
     @Override
     public boolean onBackPressed(boolean invoked) {
+        if (saving) {
+            return false;
+        }
         if (hasChanges()) {
             if (invoked) {
                 final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
@@ -840,13 +858,15 @@ public class ChatbotsActivity extends BaseFragment {
     private void checkDone(boolean animated) {
         if (doneButton == null) return;
         final boolean hasChanges = hasChanges();
+        final float progress = hasChanges ? 1f : 0f;
         doneButton.setEnabled(hasChanges);
         if (animated) {
-            doneButton.animate().alpha(hasChanges ? 1.0f : 0.0f).scaleX(hasChanges ? 1.0f : 0.0f).scaleY(hasChanges ? 1.0f : 0.0f).setDuration(180).start();
+            doneButton.animate().alpha(progress).scaleX(progress).scaleY(progress).setDuration(180).start();
         } else {
-            doneButton.setAlpha(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleX(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleY(hasChanges ? 1.0f : 0.0f);
+            doneButton.animate().cancel();
+            doneButton.setAlpha(progress);
+            doneButton.setScaleX(progress);
+            doneButton.setScaleY(progress);
         }
     }
 
@@ -865,5 +885,24 @@ public class ChatbotsActivity extends BaseFragment {
     public void onInsets(int left, int top, int right, int bottom) {
         listView.setPadding(0, 0, 0, bottom);
         listView.setClipToPadding(false);
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        try {
+            if (emptyLoadingProgressDrawable != null) {
+                emptyLoadingProgressDrawable.setColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+                if (emptyViewLoading != null) {
+                    emptyViewLoading.invalidate();
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        try {
+            super.onThemeColorsChanged();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
     }
 }

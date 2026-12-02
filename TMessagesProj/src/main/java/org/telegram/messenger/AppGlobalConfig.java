@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 
 import org.telegram.tgnet.TLRPC;
+import org.telegram.utils.twidget.WidgetMedia;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -41,6 +42,27 @@ public class AppGlobalConfig {
     public final ConfigLong tonStarGiftResaleAmountMin = ofLong("ton_stargift_resale_amount_min", 10_000_000L);
     public final ConfigLong tonStarGiftResaleAmountMax = ofLong("ton_stargift_resale_amount_max", 10_000_000_000_000L);
 
+    public final ConfigBoolean stargiftsFragmentResaleEnabled = ofBoolean("stargifts_fragment_resale_enabled", false);
+    /** Standalone fixed price sale contracts (layer 234): new listings; the catalog lists them with the TON ones. */
+    public final ConfigBoolean stargiftsFixedSaleEnabled = ofBoolean("stargifts_fixed_sale_enabled", false);
+    /**
+     * The market's "For Stars" / "For TON" filters: "default" shown and picked when the catalog opens, "visible" shown
+     * but not picked, "hidden" not shown. Read through {@link #resaleFilterMode}.
+     */
+    public final ConfigString stargiftsStarsResale = ofString("stargifts_stars_resale", RESALE_FILTER_DEFAULT);
+    public final ConfigString stargiftsTonResale = ofString("stargifts_ton_resale", RESALE_FILTER_DEFAULT);
+
+    public static final String RESALE_FILTER_DEFAULT = "default";
+    public static final String RESALE_FILTER_VISIBLE = "visible";
+    public static final String RESALE_FILTER_HIDDEN = "hidden";
+
+    /** {@link #RESALE_FILTER_DEFAULT}, {@link #RESALE_FILTER_VISIBLE} or {@link #RESALE_FILTER_HIDDEN}; an unknown value counts as default. */
+    public static String resaleFilterMode(ConfigString key) {
+        final String value = key.get();
+        return RESALE_FILTER_VISIBLE.equals(value) || RESALE_FILTER_HIDDEN.equals(value) ? value : RESALE_FILTER_DEFAULT;
+    }
+    public final ConfigBoolean stargiftsCraftMintedFirstSource = ofBoolean("stargifts_craft_minted_first_source", false);
+
     public final ConfigInt stargiftsCollectionsLimit = ofInt("stargifts_collections_limit", 100);
     public final ConfigInt stargiftsCollectionGiftsLimit = ofInt("stargifts_collection_gifts_limit", 100);
     public final ConfigInt storiesAlbumsLimit = ofInt("stories_albums_limit", 100);
@@ -59,8 +81,6 @@ public class AppGlobalConfig {
 
     public final ConfigBoolean disableBlurInLightTheme = ofBoolean("android_disable_blur_in_light_theme", false);
     public final ConfigBoolean disableBlurInDarkTheme = ofBoolean("android_disable_blur_in_dark_theme", false);
-
-    public final ConfigBoolean audioRecorderV2Disabled = ofBoolean("android_audio_recorder_v2_disabled", false);
 
     public final ConfigTime noForwardsRequestExpirePeriod = ofTime("no_forwards_request_expire_period", 86400, TimeUnit.SECONDS);
     public final ConfigTime pollClosePeriodMax = ofTime("poll_close_period_max", 86400 * 30, TimeUnit.SECONDS);
@@ -97,6 +117,9 @@ public class AppGlobalConfig {
     public final ConfigInt richMessageMaxTableCols = ofInt("rich_message_max_table_cols", 20);
     public final ConfigString richMessagePosting = ofString("rich_message_posting", "premium");
 
+    /** On-device speech recognition (dictation, live transcript, live captions, local transcription): "premium" | "enabled" | "disabled". */
+    public final ConfigString speechToText = ofString("speech_to_text", "enabled");
+
     public final ConfigInt communityPeersLimit = ofInt("community_peers_limit", 100);
     public final ConfigInt communityBotPeersLimit = ofInt("community_bot_peers_limit", 100);
 
@@ -106,7 +129,8 @@ public class AppGlobalConfig {
     public final ConfigInt quickReplyMessagesLimit = ofInt("quick_reply_messages_limit", 20);
     public final ConfigInt ephemeralWelcomeMessagesMax = ofInt("ephemeral_welcome_messages_max", 5);
 
-    public final ConfigBoolean roundVideoRecorder2Allowed = ofBoolean("round_video_recorder_2_allowed", true);
+    public final ConfigBoolean audioRecorderV2Disabled = ofBoolean("android_audio_recorder_v2_disabled", false);
+    public final ConfigBoolean roundVideoRecorderV2Disabled = ofBoolean("android_round_video_recorder_v2_disabled", false);
 
     public final ConfigBoolean starsSpendTopUpInvoiceDisabled = ofBoolean("stars_spend_topup_invoice_disabled", false);
 
@@ -116,6 +140,15 @@ public class AppGlobalConfig {
     public final ConfigBoolean walletPaidMessageRecipientMessageAmountCheck = ofBoolean("wallet_paid_message_recipient_message_amount_check", true);
     public final ConfigLong walletTransferMinNanos = ofLong("wallet_transfer_min_nanos", 100_000_000);
     public final ConfigLong walletGaslessMinNanos = ofLong("wallet_gasless_min_nanos", 100_000_000);
+    public final ConfigStringSet walletCardBgGifts = ofStringSet("wallet_card_bg_gifts", Collections.emptySet());
+
+
+    // Kill switch for message widgets (messageMediaWidget): true and the client runs no widget code at all
+    // (WidgetSandboxSession#disabledByConfig). Kept across restarts; turned back on only by an explicit false.
+    public final ConfigBoolean widgetsDisabled = ofBoolean("widgets_disabled", false);
+    // How many isolated processes message widgets run in (WidgetRemoteEngine): 1 puts every widget in one process,
+    // more gives each widget its own up to that many (Android 10+, not on low-RAM devices).
+    public final ConfigInt widgetsProcesses = ofInt("widgets_processes", 6);
 
     /* * */
 
@@ -132,7 +165,43 @@ public class AppGlobalConfig {
             changed |= configHandler.apply(editor, value.value);
         }
 
+        // The market's filter modes: a key that didn't come means "default" (the server's rule for these two), so a
+        // mode set earlier doesn't outlive its key. Other keys keep their last value when they are absent.
+        changed |= applyDefaultIfAbsent(editor, object, "stargifts_stars_resale", RESALE_FILTER_DEFAULT);
+        changed |= applyDefaultIfAbsent(editor, object, "stargifts_ton_resale", RESALE_FILTER_DEFAULT);
+        // The server sends this one only while it is on, never as false: without the key Fragment lots are off.
+        changed |= applyDefaultIfAbsent(editor, object, "stargifts_fragment_resale_enabled", false);
+        // A feature switched off by leaving its key out stays off: new on-chain listings, the built-in wallet.
+        changed |= applyDefaultIfAbsent(editor, object, "stargifts_fixed_sale_enabled", false);
+        changed |= applyDefaultIfAbsent(editor, object, "wallet_available", BuildVars.DEBUG_VERSION);
+
+        if (widgetsDisabled.get()) {
+            // The widgets running now stop at once; new ones never start.
+            WidgetMedia.onKillSwitch();
+        }
+
         return changed;
+    }
+
+    private boolean applyDefaultIfAbsent(SharedPreferences.Editor editor, TLRPC.TL_jsonObject object, String key, String defaultValue) {
+        final TLRPC.TL_jsonString value = new TLRPC.TL_jsonString();
+        value.value = defaultValue;
+        return applyIfAbsent(editor, object, key, value);
+    }
+
+    private boolean applyDefaultIfAbsent(SharedPreferences.Editor editor, TLRPC.TL_jsonObject object, String key, boolean defaultValue) {
+        final TLRPC.TL_jsonBool value = new TLRPC.TL_jsonBool();
+        value.value = defaultValue;
+        return applyIfAbsent(editor, object, key, value);
+    }
+
+    private boolean applyIfAbsent(SharedPreferences.Editor editor, TLRPC.TL_jsonObject object, String key, TLRPC.JSONValue value) {
+        for (int a = 0, N = object.value.size(); a < N; a++) {
+            if (key.equals(object.value.get(a).key)) return false;
+        }
+        final ConfigInternal configHandler = map.get(key);
+        if (configHandler == null) return false;
+        return configHandler.apply(editor, value);
     }
 
     public void load(SharedPreferences preferences) {

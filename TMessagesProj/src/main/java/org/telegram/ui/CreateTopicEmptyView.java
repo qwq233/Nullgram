@@ -18,6 +18,7 @@ import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
 
@@ -40,7 +41,7 @@ public class CreateTopicEmptyView extends LinearLayout {
         TextView headerTextView = new TextView(context);
         headerTextView.setTypeface(AndroidUtilities.bold());
         headerTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        headerTextView.setTextColor(getThemedColor(Theme.key_chat_serviceText));
+        ThemeBind.textColor(headerTextView, Theme.key_chat_serviceText, resourcesProvider);
         headerTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         headerTextView.setMaxWidth(AndroidUtilities.dp(210));
 
@@ -49,7 +50,7 @@ public class CreateTopicEmptyView extends LinearLayout {
 
         TextView description = new TextView(context);
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        description.setTextColor(getThemedColor(Theme.key_chat_serviceText));
+        ThemeBind.textColor(description, Theme.key_chat_serviceText, resourcesProvider);
         description.setGravity(Gravity.CENTER_HORIZONTAL);
         description.setMaxWidth(AndroidUtilities.dp(160));
 

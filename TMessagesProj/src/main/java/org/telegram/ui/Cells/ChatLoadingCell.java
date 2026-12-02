@@ -10,6 +10,7 @@ package org.telegram.ui.Cells;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import org.telegram.messenger.FileLog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -24,7 +25,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RadialProgressView;
 
-public class ChatLoadingCell extends FrameLayout {
+public class ChatLoadingCell extends FrameLayout implements Theme.Colorable {
 
     private FrameLayout frameLayout;
     private RadialProgressView progressBar;
@@ -99,5 +100,15 @@ public class ChatLoadingCell extends FrameLayout {
     private Paint getThemedPaint(String paintKey) {
         Paint paint = resourcesProvider != null ? resourcesProvider.getPaint(paintKey) : null;
         return paint != null ? paint : Theme.getThemePaint(paintKey);
+    }
+
+    @Override
+    public void updateColors() {
+        try {
+            progressBar.setProgressColor(getThemedColor(Theme.key_chat_serviceText));
+            invalidate();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
     }
 }

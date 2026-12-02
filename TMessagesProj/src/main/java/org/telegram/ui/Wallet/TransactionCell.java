@@ -16,6 +16,7 @@ import android.graphics.LinearGradient;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.OvalShape;
@@ -43,8 +44,10 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.WebFile;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.CombinedDrawable;
@@ -97,6 +100,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
 
     private final LinearLayout nftLayout;
     private final BackupImageView nftImageView;
+    private Drawable nftThumbIcon;
     private final LinearLayout nftTextLayout;
     private final TextView nftTitle;
     private final TextView nftText;
@@ -243,6 +247,15 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
         liveAmountEligible = !transaction.incoming && !transaction.key_change && transaction.nft == null;
         pending = transaction.pending || transaction.failed;
         incoming = transaction.incoming;
+        final OnchainGiftTransaction onchain = OnchainGiftTransaction.of(transaction);
+        if (onchain != null) {
+            // the amount column: +1 item or a refund in green, -1 item or Grams sent in black
+            incoming = onchain.item != 0 ? onchain.item > 0 : onchain.grams > 0;
+            liveAmountEligible = false;
+        }
+        // a failed operation didn't happen: its gift gets no "Bought for …", the plate reads as a plain collectible's
+        nftStatusBold = onchain != null && !transaction.failed;
+        subtitleView.setVisibility(View.VISIBLE);
 
         if (transaction.key_change) {
             avatarView.setVisibility(View.GONE);
@@ -259,10 +272,40 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 titleView.setText(UserObject.getUserName(user));
             } else {
                 avatarView.setVisibility(View.GONE);
-                setIconColor(IconBackgroundColors.BLUE);
+                setIconColor(incoming ? IconBackgroundColors.BLUE : IconBackgroundColors.GREEN);
                 iconView.setImageResource(incoming ? R.drawable.wallet_transaction_in : R.drawable.wallet_transaction_out);
-                titleView.setText(addressFormatter.format(transaction.peer.address));
+                titleView.setText(addressTitle(addressFormatter, transaction.peer.address));
             }
+        } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerChannel) {
+            final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(transaction.peer.channel_id);
+            if (chat != null) {
+                avatarView.setVisibility(View.VISIBLE);
+                avatarDrawable.setInfo(currentAccount, chat);
+                avatarView.setForUserOrChat(chat, avatarDrawable);
+                titleView.setText(chat.title);
+            } else {
+                avatarView.setVisibility(View.GONE);
+                setIconColor(incoming ? IconBackgroundColors.BLUE : IconBackgroundColors.GREEN);
+                iconView.setImageResource(incoming ? R.drawable.wallet_transaction_in : R.drawable.wallet_transaction_out);
+                titleView.setText(!TextUtils.isEmpty(transaction.peer.domain) ? transaction.peer.domain : addressTitle(addressFormatter, transaction.peer.address));
+            }
+        } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerTelegramGift) {
+            avatarView.setVisibility(View.GONE);
+            setIconColor(incoming ? IconBackgroundColors.GREEN : IconBackgroundColors.BLUE);
+            iconView.setImageResource(incoming ? R.drawable.wallet_transaction_in : R.drawable.wallet_transaction_out);
+            titleView.setText(getString(R.string.WalletTransactionTelegram));
+        } else if (onchain != null) {
+            // design "OfferTransactions · Wallet": the other side's address over the gift with its status
+            avatarView.setVisibility(View.GONE);
+            setIconColor(onchain.green ? IconBackgroundColors.GREEN : IconBackgroundColors.BLUE);
+            iconView.setImageResource(onchain.icon);
+            // no counterparty (Buy, ChangePrice, Delist): the market, not "Fragment", as fixed price sales aren't on Fragment
+            titleView.setText(TextUtils.isEmpty(transaction.peer.address) ? getString(R.string.WalletOnchainGiftTitle) : addressTitle(addressFormatter, transaction.peer.address));
+        } else if (transaction.peer instanceof EarningsWithdrawPeer) {
+            avatarView.setVisibility(View.GONE);
+            setIconColor(IconBackgroundColors.BLUE);
+            iconView.setImageResource(R.drawable.wallet_transaction_out);
+            titleView.setText(TextUtils.isEmpty(transaction.peer.address) ? getString(R.string.WalletUnknown) : addressTitle(addressFormatter, transaction.peer.address));
         } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerOnramp) {
             final TL_wallet.walletTransactionPeerOnramp peer = (TL_wallet.walletTransactionPeerOnramp) transaction.peer;
             avatarView.setVisibility(View.GONE);
@@ -276,26 +319,39 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
             }
             subtitleView.setText(CurrenciesController.capitalizeFirstLetter(peer.provider_name, Locale.getDefault()));
         } else {
+            // Plain address peers have no avatar: outgoing transfers use the green icon like gift transfers.
             avatarView.setVisibility(View.GONE);
-            setIconColor(IconBackgroundColors.BLUE);
+            setIconColor(incoming ? IconBackgroundColors.BLUE : IconBackgroundColors.GREEN);
             iconView.setImageResource(incoming ? R.drawable.wallet_transaction_in : R.drawable.wallet_transaction_out);
             if (!TextUtils.isEmpty(transaction.peer.domain)) {
                 titleView.setText(transaction.peer.domain);
             } else {
-                titleView.setText(TextUtils.isEmpty(transaction.peer.address) ? getString(R.string.WalletUnknown) : addressFormatter.format(transaction.peer.address));
+                titleView.setText(TextUtils.isEmpty(transaction.peer.address) ? getString(R.string.WalletUnknown) : addressTitle(addressFormatter, transaction.peer.address));
             }
         }
         final String address = transaction.peer.address;
-        expandedAddress = address != null && TextUtils.equals(titleView.getText(), addressFormatter.format(address)) && titleView.length() > 9;
+        final boolean addressChips = WalletAddressChipsSpan.isChips(titleView.getText());
+        expandedAddress = !addressChips && address != null && TextUtils.equals(titleView.getText(), addressFormatter.format(address)) && titleView.length() > 9;
         titleView.setSingleLine(!expandedAddress);
-        titleView.setEllipsize(expandedAddress ? null : TextUtils.TruncateAt.MIDDLE);
-        titleView.setMaxWidth(expandedAddress ? Integer.MAX_VALUE : dp(120));
-        titleView.getLayoutParams().height = expandedAddress ? LayoutHelper.WRAP_CONTENT : dp(18);
+        titleView.setEllipsize(expandedAddress || addressChips ? null : TextUtils.TruncateAt.MIDDLE);
+        titleView.setMaxWidth(expandedAddress || addressChips ? Integer.MAX_VALUE : dp(120));
+        titleView.getLayoutParams().height = expandedAddress || addressChips ? LayoutHelper.WRAP_CONTENT : dp(18);
         titleView.requestLayout();
         if (transaction.failed) {
             subtitleView.setText(getString(R.string.WalletFailedTransfer));
+        } else if (onchain != null) {
+            // the status goes under the gift's name; without the gift it takes the subtitle's place
+            if (transaction.nft != null) {
+                subtitleView.setVisibility(View.GONE);
+            } else {
+                subtitleView.setText(onchain.listStatus());
+            }
+        } else if (transaction.peer instanceof EarningsWithdrawPeer) {
+            subtitleView.setText(getString(R.string.GramEarningsWithdrawButton));
         } else if (transaction.key_change || transaction.peer instanceof TL_wallet.walletTransactionPeerOnramp) {
 
+        } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerTelegramGift && ((TL_wallet.walletTransactionPeerTelegramGift) transaction.peer).own_profile) {
+            subtitleView.setText(incoming ? getString(R.string.WalletMovedFromProfile) : getString(R.string.WalletMovedToProfile));
         } else if (transaction.nft != null) {
             subtitleView.setText(incoming ? getString(R.string.WalletIncomingTransferNft) : getString(R.string.WalletOutgoingTransferNft));
         } else {
@@ -310,48 +366,86 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
         if (transaction.nft != null) {
             nftLayout.setVisibility(View.VISIBLE);
             final int thumbColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
-            final Drawable thumbIcon = getContext().getResources().getDrawable(R.drawable.wallet_nft_placeholder).mutate();
-            thumbIcon.setColorFilter(new PorterDuffColorFilter(thumbColor, PorterDuff.Mode.SRC_IN));
-            final CombinedDrawable thumb = new CombinedDrawable(Theme.createRoundRectDrawable(dp(8), Theme.multAlpha(thumbColor, 0.10f)), thumbIcon);
+            if (nftThumbIcon == null) {
+                // created once per cell: the binding keeps a reference to the drawable
+                nftThumbIcon = getContext().getResources().getDrawable(R.drawable.wallet_nft_placeholder).mutate();
+            }
+            final Drawable thumbIcon = nftThumbIcon;
+            ThemeBind.drawableColorFilter(this, thumbIcon, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider, PorterDuff.Mode.SRC_IN);
+            nftThumbBackground = Theme.createRoundRectDrawable(dp(8), Theme.multAlpha(thumbColor, 0.10f));
+            ThemeBind.custom(this, 100, ThemeBind.multAlpha(Theme.key_windowBackgroundWhiteGrayText, 0.10f), resourcesProvider, TransactionCell::getNftThumbBackgroundColor, TransactionCell::setNftThumbBackgroundColor);
+            final CombinedDrawable thumb = new CombinedDrawable(nftThumbBackground, thumbIcon);
             final TLRPC.WebDocument imageDocument = transaction.nft.image_small != null ? transaction.nft.image_small : transaction.nft.image != null ? transaction.nft.image : transaction.nft.image_small;
-            if (imageDocument != null) {
+            // A collectible gift is drawn on its backdrop whatever the peer: a fixed price sale purchase comes as a plain
+            // transfer from the sale contract, and test NFTs have no image of their own.
+            final boolean uniqueGift = transaction.nft.gift instanceof TL_stars.TL_starGiftUnique;
+            if (uniqueGift) {
+                nftImageView.clearImage();
+                nftImageView.setImageDrawable(new org.telegram.ui.Stars.StarGiftSheet.StarGiftDrawableIcon(nftImageView, transaction.nft.gift, 40, .25f).setRounding(dp(8)));
+            } else if (imageDocument != null) {
                 final ImageLocation image = ImageLocation.getForWebFile(WebFile.createWithWebDocument(imageDocument));
                 nftImageView.setImage(image, "46_46", thumb, transaction.nft);
             } else {
                 nftImageView.setImageDrawable(thumb);
             }
-            nftTitle.setText(transaction.nft.name);
-            nftText.setText(LocaleController.getString(transaction.nft.isPhoneNumber() ? R.string.WalletCollectibleNumber : transaction.nft.isUsername() ? R.string.WalletCollectibleUsername : transaction.nft.isGift() ? R.string.WalletCollectibleGift : R.string.WalletCollectible));
+            nftTitle.setText(uniqueGift ? org.telegram.ui.Gifts.OnchainGiftSale.giftName(transaction.nft.gift) : transaction.nft.name);
+            nftTitle.setTypeface(nftStatusBold ? Typeface.DEFAULT : AndroidUtilities.bold());
+            nftText.setTypeface(nftStatusBold ? AndroidUtilities.bold() : Typeface.DEFAULT);
+            if (nftStatusBold) {
+                nftText.setText(onchain.listStatus());
+            } else {
+                nftText.setText(LocaleController.getString(transaction.nft.isPhoneNumber() ? R.string.WalletCollectibleNumber : transaction.nft.isUsername() ? R.string.WalletCollectibleUsername : uniqueGift || transaction.nft.isGift() ? R.string.WalletCollectibleGift : R.string.WalletCollectible));
+            }
         } else {
             nftLayout.setVisibility(View.GONE);
             nftImageView.clearImage();
         }
+        nftUnderTitle = onchain != null && transaction.nft != null;
+        setDateBelowNft(nftUnderTitle);
+
+        final boolean itemAmount = onchain != null ? onchain.item != 0 : transaction.nft != null;
 
         if (transaction.amount == 0 && transaction.key_change) {
             amountView.setVisibility(View.GONE);
-        } else if (transaction.nft != null) {
+        } else if (onchain != null && onchain.kind == OnchainGiftTransaction.KIND_PRICE_CHANGED) {
+            // a new price moves nothing: the designs leave the amount column empty (the network fee is in the sheet)
+            amountView.setVisibility(View.GONE);
+        } else if (itemAmount) {
             amountView.setVisibility(View.VISIBLE);
             amountView.setCompoundDrawablesRelative(null, null, giftDrawable, null);
             if (incoming) {
-                giftDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_color_green, resourcesProvider), PorterDuff.Mode.SRC_IN));
                 amountView.setText(LocaleController.getString(R.string.WalletIncomingCollectibleAmount));
             } else {
-                giftDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider), PorterDuff.Mode.SRC_IN));
                 amountView.setText(LocaleController.getString(R.string.WalletOutgoingCollectibleAmount));
             }
         } else {
             amountView.setVisibility(View.VISIBLE);
             amountView.setCompoundDrawablesRelative(null, null, gramDrawable, null);
-            amountView.setText(formatAmount(incoming, transaction.amount));
+            amountView.setText(formatAmount(incoming, onchain != null ? onchain.grams : transaction.amount));
         }
 
         transactionAmount.setVisibility(amountView.getVisibility());
-        transactionAmount.setAmount(amountView.getText(), transaction.nft != null ? giftDrawable : gramDrawable);
+        transactionAmount.setAmount(amountView.getText(), itemAmount ? giftDrawable : gramDrawable);
         transactionAmount.setFlying(flightHeld);
         animatePending(sending || flightHeld ? 1f : 0f, sameTransaction);
         needDivider = divider;
         updateColors();
         invalidate();
+    }
+
+    /**
+     * Gram Earnings withdrawn to the own wallet (payments.withdrawStarsRevenueToWallet): the Earnings history shows
+     * such a withdrawal as a wallet transfer to the wallet's address, design "GramEarnings · 1.8 Grams sending".
+     */
+    public static class EarningsWithdrawPeer extends TL_wallet.walletTransactionPeerAddress {
+        public EarningsWithdrawPeer(String address) {
+            this.address = address;
+        }
+    }
+
+    /** A shortened address as the design's three chips ({@link WalletAddressChipsSpan}), the full one as text. */
+    private CharSequence addressTitle(SmartWalletAddressFormatter addressFormatter, String address) {
+        return WalletAddressChipsSpan.of(address, addressFormatter.format(address), resourcesProvider);
     }
 
     public static class SmartWalletAddressFormatter {
@@ -420,9 +514,57 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                   ? Theme.getColor(Theme.key_color_green, resourcesProvider)
                   : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         transactionAmount.setColor(amountColor);
-        nftLayout.setBackground(Theme.createRoundRectDrawable(dp(10), Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)));
+        // the gift icon goes in the amount's own colour: green incoming, black outgoing, grey while pending
+        giftDrawable.setColorFilter(new PorterDuffColorFilter(amountColor, PorterDuff.Mode.SRC_IN));
+        final int nftBackgroundColor = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+        if (nftLayout.getBackground() instanceof ShapeDrawable) {
+            final ShapeDrawable nftBackground = (ShapeDrawable) nftLayout.getBackground();
+            if (nftBackground.getPaint().getColor() != nftBackgroundColor) {
+                nftBackground.getPaint().setColor(nftBackgroundColor);
+                nftBackground.invalidateSelf();
+            }
+        } else {
+            nftLayout.setBackground(Theme.createRoundRectDrawable(dp(10), nftBackgroundColor));
+        }
         nftTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-        nftText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+        nftText.setTextColor(Theme.getColor(nftStatusBold ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+    }
+    @Override
+    public void addColorKeys(HashSet<Integer> colors) {
+        colors.add(Theme.key_windowBackgroundWhite);
+        colors.add(Theme.key_windowBackgroundWhiteBlackText);
+        colors.add(Theme.key_windowBackgroundGray);
+    }
+
+    private ShapeDrawable nftThumbBackground;
+    /** An on-chain gift operation: the gift's status in bold black under its name, the date below the gift. */
+    private boolean nftStatusBold;
+    /** The gift's plate is the row's second line, under the title: it may run under the amount, as in the designs. */
+    private boolean nftUnderTitle;
+
+    private void setDateBelowNft(boolean below) {
+        final LinearLayout parent = (LinearLayout) dateView.getParent();
+        if (parent == null || (parent.indexOfChild(dateView) > parent.indexOfChild(nftLayout)) == below) return;
+        final LinearLayout.LayoutParams dateParams = (LinearLayout.LayoutParams) dateView.getLayoutParams();
+        final LinearLayout.LayoutParams nftParams = (LinearLayout.LayoutParams) nftLayout.getLayoutParams();
+        parent.removeView(dateView);
+        parent.addView(dateView, parent.indexOfChild(nftLayout) + (below ? 1 : 0), dateParams);
+        // the gift sits right under the title, the date closes the row
+        nftParams.topMargin = dp(below ? 4 : -2);
+        nftParams.bottomMargin = dp(below ? 2 : 8);
+        dateParams.topMargin = dp(2);
+        dateParams.bottomMargin = dp(10);
+    }
+
+    private static int getNftThumbBackgroundColor(TransactionCell cell) {
+        return cell.nftThumbBackground != null ? cell.nftThumbBackground.getPaint().getColor() : 0;
+    }
+
+    private static void setNftThumbBackgroundColor(TransactionCell cell, int color) {
+        if (cell.nftThumbBackground != null) {
+            cell.nftThumbBackground.getPaint().setColor(color);
+            cell.nftThumbBackground.invalidateSelf();
+        }
     }
 
     boolean isRaised() { return pendingProgress > 0 || sparks.isActive(); }
@@ -612,6 +754,17 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        // a status with a long price doesn't fit beside the amount; a status that wraps is cut by the plate's height
+        int nftRightMargin = 0;
+        if (nftUnderTitle && nftLayout.getVisibility() == VISIBLE && transactionAmount.getVisibility() == VISIBLE) {
+            // the amount view sizes its text by the width it is offered, so it is offered the row's
+            transactionAmount.measure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            nftRightMargin = -(transactionAmount.getMeasuredWidth() + dp(8));
+        }
+        final LinearLayout.LayoutParams nftParams = (LinearLayout.LayoutParams) nftLayout.getLayoutParams();
+        if (nftParams.rightMargin != nftRightMargin) {
+            nftParams.rightMargin = nftRightMargin;
+        }
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
             heightMeasureSpec

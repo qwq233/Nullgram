@@ -15,6 +15,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LocaleController;
@@ -25,17 +26,19 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
+import org.telegram.ui.Components.CircularProgressDrawable;
+import org.telegram.ui.Components.CrossfadeDrawable;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.SlideIntChooseView;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.CircularProgressDrawable;
-import org.telegram.ui.Components.CrossfadeDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkActionView;
+import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
@@ -51,8 +54,9 @@ public class PostSuggestionsEditActivity extends BaseFragment {
     private UniversalRecyclerView listView;
 
     private static final int done_button = 1;
-    private CrossfadeDrawable doneButtonDrawable;
     private ActionBarMenuItem doneButton;
+    private CrossfadeDrawable doneButtonDrawable;
+    private boolean saving;
 
     private final boolean initialSuggestionsEnabled;
     private final long initialSuggestionsStarsCount;
@@ -95,22 +99,23 @@ public class PostSuggestionsEditActivity extends BaseFragment {
             }
         });
 
-        Drawable checkmark = context.getResources().getDrawable(R.drawable.ic_ab_done).mutate();
-        checkmark.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultIcon), PorterDuff.Mode.MULTIPLY));
-        doneButtonDrawable = new CrossfadeDrawable(checkmark, new CircularProgressDrawable(Theme.getColor(Theme.key_actionBarDefaultIcon)));
+        final Drawable checkmark = context.getResources().getDrawable(R.drawable.ic_ab_done).mutate();
+        checkmark.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultIcon), PorterDuff.Mode.MULTIPLY));
+        doneButtonDrawable = new CrossfadeDrawable(checkmark, new CircularProgressDrawable(getThemedColor(Theme.key_actionBarDefaultIcon)));
+        doneButtonDrawable.setProgress(saving ? 1f : 0f);
         doneButton = actionBar.createMenu().addItemWithWidth(done_button, doneButtonDrawable, dp(56), LocaleController.getString(R.string.Done));
         checkDone(false);
 
         fragmentView = new FrameLayout(context);
-        fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundGray);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
         slideView = new SlideIntChooseView(context, resourceProvider);
-        slideView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(slideView, Theme.key_windowBackgroundWhite, getResourceProvider());
 
         linkView = new LinkActionView(context, this, null, currentChatId, true, true);
         linkView.setPadding(dp(16), dp(12), dp(16), 0);
-        linkView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(linkView, Theme.key_windowBackgroundWhite, getResourceProvider());
         linkView.hideRevokeOption(true);
         linkView.setUsers(0, null);
 
@@ -193,12 +198,13 @@ public class PostSuggestionsEditActivity extends BaseFragment {
     }
 
     private void processDone() {
-        if (doneButtonDrawable.getProgress() > 0f) return;
+        if (saving) return;
         if (!hasChanges()) {
             finishFragment();
             return;
         }
 
+        saving = true;
         doneButtonDrawable.animateToProgress(1f);
         final TL_stars.updatePaidMessagesPrice req = new TL_stars.updatePaidMessagesPrice();
         req.channel = getMessagesController().getInputChannel(currentChatId);
@@ -207,15 +213,18 @@ public class PostSuggestionsEditActivity extends BaseFragment {
 
         getConnectionsManager().sendRequest(req, (response, error) -> {
             AndroidUtilities.runOnUIThread(() -> {
+                saving = false;
+                doneButtonDrawable.animateToProgress(0f);
                 if (error != null) {
-                    doneButtonDrawable.animateToProgress(0f);
-                    // AlertsCreator.processError(currentAccount, error, PostSuggestionsEditActivity.this, req);
                     BulletinFactory.showError(error);
                     return;
                 }
-
-                TLRPC.Updates updates = (TLRPC.Updates) response;
+                if (!(response instanceof TLRPC.Updates updates)) {
+                    BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
+                    return;
+                }
                 getMessagesController().putChats(updates.chats, false);
+                applyConfirmedSettings(req.suggestions_allowed, req.send_paid_messages_stars);
                 getMessagesController().processUpdates(updates, false);
 
                 if (!isFinished && !finishing) {
@@ -226,10 +235,12 @@ public class PostSuggestionsEditActivity extends BaseFragment {
                 }
             });
         });
+    }
 
+    private void applyConfirmedSettings(boolean enabled, long stars) {
         final TLRPC.Chat chat = getMessagesController().getChat(currentChatId);
         if (chat != null) {
-            if (isSuggestionsEnabled) {
+            if (enabled) {
                 chat.flags2 |= 65536;
                 chat.broadcast_messages_allowed = true;
             } else {
@@ -240,9 +251,9 @@ public class PostSuggestionsEditActivity extends BaseFragment {
 
             final TLRPC.Chat mfChat = getMessagesController().getChat(chat.linked_monoforum_id);
             if (mfChat != null) {
-                if (isSuggestionsEnabled) {
+                if (enabled) {
                     mfChat.flags2 |= 16384;
-                    mfChat.send_paid_messages_stars = suggestionsStarsCount;
+                    mfChat.send_paid_messages_stars = stars;
                 } else {
                     mfChat.flags2 &=~ 16384;
                     mfChat.send_paid_messages_stars = 0;
@@ -251,9 +262,6 @@ public class PostSuggestionsEditActivity extends BaseFragment {
             }
         }
 
-        if (starsCallback != null) {
-            starsCallback.run(isSuggestionsEnabled ? suggestionsStarsCount : -1);
-        }
     }
 
     private boolean hasChanges() {
@@ -265,20 +273,23 @@ public class PostSuggestionsEditActivity extends BaseFragment {
         if (doneButton == null) return;
 
         final boolean hasChanges = hasChanges();
-        if (lastHasChanges == hasChanges) {
+        if (animated && lastHasChanges == hasChanges) {
             return;
         }
 
         lastHasChanges = hasChanges;
+        final float progress = hasChanges ? 1f : 0f;
         doneButton.setEnabled(hasChanges);
         if (animated) {
-            doneButton.animate().alpha(hasChanges ? 1.0f : 0.0f).scaleX(hasChanges ? 1.0f : 0.0f).scaleY(hasChanges ? 1.0f : 0.0f).setDuration(180).start();
+            doneButton.animate().alpha(progress).scaleX(progress).scaleY(progress).setDuration(180).start();
         } else {
-            doneButton.setAlpha(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleX(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleY(hasChanges ? 1.0f : 0.0f);
+            doneButton.animate().cancel();
+            doneButton.setAlpha(progress);
+            doneButton.setScaleX(progress);
+            doneButton.setScaleY(progress);
         }
     }
+
 
     @Override
     public boolean onBackPressed(boolean invoked) {

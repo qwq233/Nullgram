@@ -19,6 +19,8 @@
 
 package org.telegram.ui.ActionBar;
 
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.animation.Animator;
 import android.animation.AnimatorSet;
 import android.app.Activity;
@@ -29,19 +31,23 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Trace;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.Menu;
 import android.view.MotionEvent;
+import android.view.ScrollCaptureSession;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.Window;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
+import android.widget.ScrollView;
 
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
@@ -74,13 +80,18 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ArticleViewer;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.StoryViewer;
 import org.telegram.ui.bots.BotWebViewAttachedSheet;
 import org.telegram.ui.iv.RichCommand;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
+import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 import top.qwq2333.gen.Config;
 import top.qwq2333.nullgram.config.CloudStorage;
@@ -89,6 +100,7 @@ import top.qwq2333.nullgram.utils.MessageUtils;
 import top.qwq2333.nullgram.utils.VibrationUtils;
 
 public abstract class BaseFragment {
+    protected final GlassEngine glassEngine = new GlassEngine();
 
     public boolean isFinished;
     protected boolean finishing;
@@ -275,7 +287,7 @@ public abstract class BaseFragment {
 
     public View performCreateView(Context context) {
         if (!BuildConfig.DEBUG_PRIVATE_VERSION) {
-            return createView(context);
+            return performCreateViewImpl(context);
         }
 
         final String className = getClass().getSimpleName();
@@ -283,10 +295,22 @@ public abstract class BaseFragment {
         final String sectionName = TextUtils.isEmpty(className) ? sectionNameBase : (sectionNameBase + className);
         Trace.beginSection(sectionName);
         try {
-            return createView(context);
+            return performCreateViewImpl(context);
         } finally {
             Trace.endSection();
         }
+    }
+
+    private View performCreateViewImpl(Context context) {
+        final View view = createView(context);
+
+        onViewCreated(view);
+        return view;
+    }
+
+    @CallSuper
+    protected void onViewCreated(View view) {
+        glassEngine.setRoot(view);
     }
 
     protected View createView(Context context) {
@@ -436,13 +460,22 @@ public abstract class BaseFragment {
         }
     }
 
+    /**
+     * Whether an {@link org.telegram.ui.Components.ItemOptions} item lifted out of this screen's content passes under the
+     * views declaring themselves {@link org.telegram.ui.Components.ItemOptions.ScrimOccluder} (glass pills floating over
+     * the content) instead of being clipped to the content's rect. For screens whose content runs under its header.
+     */
+    public boolean clipsScrimUnderOccluders() {
+        return false;
+    }
+
     public ActionBar createActionBar(Context context) {
         ActionBar actionBar = new ActionBar(context, getResourceProvider());
-        actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
-        actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSelector), false);
-        actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), true);
-        actionBar.setItemsColor(getThemedColor(Theme.key_actionBarDefaultIcon), false);
-        actionBar.setItemsColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon), true);
+        ThemeBind.backgroundColor(actionBar, Theme.key_actionBarDefault, themedColors);
+        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarDefaultSelector, themedColors, false);
+        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarActionModeDefaultSelector, themedColors, true);
+        ThemeBind.actionBarItemsColor(actionBar, Theme.key_actionBarDefaultIcon, themedColors, false);
+        ThemeBind.actionBarItemsColor(actionBar, Theme.key_actionBarActionModeDefaultIcon, themedColors, true);
         if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
             actionBar.setOccupyStatusBar(false);
         }
@@ -907,6 +940,18 @@ public abstract class BaseFragment {
         return false;
     }
 
+    /**
+     * Called on every theme color update (each frame of a theme animation, and after a theme change), after the views
+     * of every window were updated by {@link ThemeBind#updateAll}. Recolor here whatever is not a view binding or a
+     * {@link Theme.Colorable}: map styles, popup menus, cached bitmaps, ...
+     */
+    public void onThemeColorsChanged() {
+    }
+
+    /** theme editor: color keys this page shows that no ThemeBind binding / Theme.Colorable view on screen reports */
+    public void addThemeColorKeys(HashSet<Integer> keys) {
+    }
+
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         return new ArrayList<>();
     }
@@ -1051,7 +1096,7 @@ public abstract class BaseFragment {
                 super.onCreate(savedInstanceState);
                 actionBarLayout[0].setWindow(bottomSheet[0].getWindow());
                 if (params == null || !params.occupyNavigationBar) {
-                    fixNavigationBar(Theme.getColor(Theme.key_dialogBackgroundGray, fragment.getResourceProvider()));
+                    fixNavigationBarKey(Theme.key_dialogBackgroundGray);
                 } else {
                     AndroidUtilities.setLightNavigationBar(bottomSheet[0], true);
                 }
@@ -1131,6 +1176,19 @@ public abstract class BaseFragment {
 
     public int getThemedColor(int key) {
         return Theme.getColor(key, getResourceProvider());
+    }
+
+    /**
+     * Theme provider for ThemeBind bindings that resolves through getThemedColor() (subclasses override it). A named
+     * class held by this fragment (not a lambda): bindings keep it weakly, so it lives exactly as long as the fragment.
+     */
+    private final Theme.ResourcesProvider themedColors = new ThemedColors();
+
+    private class ThemedColors implements Theme.ResourcesProvider {
+        @Override
+        public int getColor(int key) {
+            return getThemedColor(key);
+        }
     }
 
     public Paint getThemedPaint(String paintKey) {
@@ -1370,6 +1428,40 @@ public abstract class BaseFragment {
         return storyViewer;
     }
 
+    private @Nullable BaseFragmentSimpleGlass simpleGlass;
+
+    protected BaseFragmentSimpleGlass getBaseSimpleGlass() {
+        if (simpleGlass == null) {
+            simpleGlass = new BaseFragmentSimpleGlass(glassEngine, () -> getThemedColor(Theme.key_windowBackgroundGray));
+        }
+        return simpleGlass;
+    }
+
+    /**
+     * A bulletin of this screen with the simple glass goes on its glass, like the header; its usual background stays on
+     * other screens, or when the bulletin has a background of its own.
+     */
+    public void setupBulletinGlass(@NonNull Bulletin bulletin) {
+        final Bulletin.Layout layout = bulletin.getLayout();
+        if (simpleGlass == null || fragmentView == null || layout == null || !layout.canHaveGlassBackground()) {
+            return;
+        }
+        final BlurredBackgroundDrawable glass = simpleGlass.factory.create(layout)
+            .setColorProvider(BlurredBackgroundProviderImpl.bulletin(getResourceProvider()))
+            .setRadius(dp(bulletin.isPillStyle() ? 24 : 16));
+        layout.setGlassBackground(glass, () -> glassEngine.unregisterDrawable(glass));
+    }
+
+    /**
+     * A glass of the parent over this fragment, e.g. the tabs, on the capture of the simple glass: its area in the
+     * coordinates of the fragment's view, null for none. Does nothing without the simple glass.
+     */
+    public void setParentGlass(@Nullable RectF position, @Nullable Runnable onCaptured) {
+        if (simpleGlass != null) {
+            glassEngine.setExternalCapturePosition(position);
+            simpleGlass.setOnCaptured(onCaptured);
+        }
+    }
 
     public void setTitleOverlayTextIfActionBarAttached(String title, int titleId, Runnable action) {
         if (actionBar != null && actionBar.shouldAddToContainer()) {
@@ -1485,8 +1577,13 @@ public abstract class BaseFragment {
         return isSupportEdgeToEdge();
     }
 
+    protected Insets mSystemInsets = Insets.NONE;
+
     public WindowInsetsCompat onInsetsInternal(@NonNull View view, @NonNull WindowInsetsCompat windowInsets) {
-        final Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.statusBars());
+        // stable: bars hidden over the fragment (the photo viewer hiding its controls) do not move its content
+        // away from the headers, which keep their place under the status bar
+        final Insets insets = AndroidUtilities.getDefaultWindowInsets(windowInsets, false);
+        mSystemInsets = insets;
         onInsets(insets.left, insets.top, insets.right, bottomInset = insets.bottom);
         return WindowInsetsCompat.CONSUMED;
     }

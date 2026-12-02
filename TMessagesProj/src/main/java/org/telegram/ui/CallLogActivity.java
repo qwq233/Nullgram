@@ -1,10 +1,13 @@
 package org.telegram.ui;
 
+import org.telegram.ui.Components.NumberTextView;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.messenger.MessagesController.findUpdatesAndRemove;
 
+import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -22,11 +25,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
-import android.graphics.Rect;
-import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.Layout;
 import android.text.SpannableString;
@@ -37,6 +37,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -50,18 +51,15 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_update;
 import org.telegram.tgnet.tl.TL_phone;
 import org.telegram.tgnet.tl.TL_update;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -73,6 +71,7 @@ import org.telegram.messenger.AccountInstance;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.Cells.HeaderCell;
@@ -90,7 +89,6 @@ import org.telegram.ui.Components.FragmentContextView;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
-import org.telegram.ui.Components.NumberTextView;
 import org.telegram.ui.Components.ProgressButton;
 import org.telegram.ui.Components.QRCodeBottomSheet;
 import org.telegram.ui.Components.RLottieImageView;
@@ -114,12 +112,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import androidx.annotation.NonNull;
-import androidx.collection.LongSparseArray;
-import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 public class CallLogActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
@@ -150,11 +144,6 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 	private FragmentContextView fragmentContextView;
 
-	private Drawable greenDrawable;
-	private Drawable greenDrawable2;
-	private Drawable redDrawable;
-	private Drawable redDrawable2;
-	private ImageSpan iconOut, iconIn, iconMissedIn, getIconMissedOut;
 	private TLRPC.User lastCallUser;
 	private TLRPC.Chat lastCallChat;
 
@@ -207,7 +196,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			});
 
 			emptyTextView1 = new TextView(context);
-			emptyTextView1.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+			ThemeBind.textColor(emptyTextView1, Theme.key_windowBackgroundWhiteBlackText);
 			emptyTextView1.setText(getString(R.string.MakeYourFirstCall));
 			emptyTextView1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
 			emptyTextView1.setTypeface(AndroidUtilities.bold());
@@ -220,7 +209,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				help = help.replace('\n', ' ');
 			}
 			emptyTextView2.setText(help);
-			emptyTextView2.setTextColor(Theme.getColor(Theme.key_emptyListPlaceholder));
+			ThemeBind.textColor(emptyTextView2, Theme.key_emptyListPlaceholder);
 			emptyTextView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
 			emptyTextView2.setGravity(Gravity.CENTER);
 			emptyTextView2.setLineSpacing(AndroidUtilities.dp(2), 1);
@@ -494,10 +483,10 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			}
 			switch (row.type) {
 				case TYPE_OUT:
-					subtitle.setSpan(iconOut(getContext()), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					subtitle.setSpan(iconOut(), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 					break;
 				case TYPE_IN:
-					subtitle.setSpan(iconIn(getContext()), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					subtitle.setSpan(iconIn(), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 					break;
 				case TYPE_MISSED_IN:
 					subtitle.setSpan(iconMissedIn(getContext()), ldir.length(), ldir.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -545,17 +534,25 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			imageView.setOnClickListener(imageOnClick);
 		}
 
-		private static ImageSpan iconOut(Context context) {
-			final Drawable greenDrawable = context.getResources().getDrawable(R.drawable.mini_call_out_16).mutate();
-			greenDrawable.setBounds(0, 0, greenDrawable.getIntrinsicWidth(), greenDrawable.getIntrinsicHeight());
-			greenDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3), PorterDuff.Mode.MULTIPLY));
-			return new ImageSpan(greenDrawable, ImageSpan.ALIGN_BOTTOM);
+		private Drawable iconOutDrawable, iconInDrawable;
+
+		private ImageSpan iconOut() {
+			if (iconOutDrawable == null) {
+				final Drawable greenDrawable = getContext().getResources().getDrawable(R.drawable.mini_call_out_16).mutate();
+				greenDrawable.setBounds(0, 0, greenDrawable.getIntrinsicWidth(), greenDrawable.getIntrinsicHeight());
+				ThemeBind.drawableColorFilter(profileSearchCell, greenDrawable, Theme.key_windowBackgroundWhiteGrayText3, PorterDuff.Mode.MULTIPLY);
+				iconOutDrawable = greenDrawable;
+			}
+			return new ImageSpan(iconOutDrawable, ImageSpan.ALIGN_BOTTOM);
 		}
-		private static ImageSpan iconIn(Context context) {
-			final Drawable greenDrawable2 = context.getResources().getDrawable(R.drawable.mini_call_in_16).mutate();
-			greenDrawable2.setBounds(0, 0, greenDrawable2.getIntrinsicWidth(), greenDrawable2.getIntrinsicHeight());
-			greenDrawable2.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3), PorterDuff.Mode.MULTIPLY));
-			return new ImageSpan(greenDrawable2, ImageSpan.ALIGN_BOTTOM);
+		private ImageSpan iconIn() {
+			if (iconInDrawable == null) {
+				final Drawable greenDrawable2 = getContext().getResources().getDrawable(R.drawable.mini_call_in_16).mutate();
+				greenDrawable2.setBounds(0, 0, greenDrawable2.getIntrinsicWidth(), greenDrawable2.getIntrinsicHeight());
+				ThemeBind.drawableColorFilter(profileSearchCell, greenDrawable2, Theme.key_windowBackgroundWhiteGrayText3, PorterDuff.Mode.MULTIPLY);
+				iconInDrawable = greenDrawable2;
+			}
+			return new ImageSpan(iconInDrawable, ImageSpan.ALIGN_BOTTOM);
 		}
 		private static ImageSpan iconMissedIn(Context context) {
 			final Drawable redDrawable = context.getResources().getDrawable(R.drawable.mini_call_in_16).mutate();
@@ -596,7 +593,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		}
 	}
 
-	private static class GroupCallCell extends FrameLayout {
+	private static class GroupCallCell extends FrameLayout implements Theme.Colorable {
 
 		private final ProfileSearchCell profileSearchCell;
 		private final ProgressButton button;
@@ -616,7 +613,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 			button.setText(text);
 			button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-			button.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+			ThemeBind.textColor(button, Theme.key_featuredStickers_buttonText);
 			button.setProgressColor(Theme.getColor(Theme.key_featuredStickers_buttonProgress));
 			button.setBackgroundRoundRect(Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButtonPressed), 16);
 			button.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
@@ -667,7 +664,20 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				return item;
 			}
 		}
-	}
+
+	    @Override
+	    public void updateColors() {
+	        try {
+                button.setProgressColor(Theme.getColor(Theme.key_featuredStickers_buttonProgress));
+                invalidate();
+
+	        } catch (Exception e) {
+	            FileLog.e(e);
+	        }
+	    }
+}
+
+	private NotificationCenter.ObserversGroup observersGroup;
 
 	@Override
 	public boolean onFragmentCreate() {
@@ -675,11 +685,18 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		getCalls(0, 50);
 		activeGroupCalls = getMessagesController().getActiveGroupCalls();
 
-		getNotificationCenter().addObserver(this, NotificationCenter.didReceiveNewMessages);
-		getNotificationCenter().addObserver(this, NotificationCenter.messagesDeleted);
-		getNotificationCenter().addObserver(this, NotificationCenter.activeGroupCallsUpdated);
-		getNotificationCenter().addObserver(this, NotificationCenter.chatInfoDidLoad);
-		getNotificationCenter().addObserver(this, NotificationCenter.groupCallUpdated);
+		if (observersGroup != null) {
+			observersGroup.removeAllObservers();
+			observersGroup = null;
+		}
+
+		observersGroup = getNotificationCenter()
+			.createObserversGroup(this)
+			.add(NotificationCenter.didReceiveNewMessages)
+			.add(NotificationCenter.messagesDeleted)
+			.add(NotificationCenter.activeGroupCallsUpdated)
+			.add(NotificationCenter.chatInfoDidLoad)
+			.add(NotificationCenter.groupCallUpdated);
 
 		if (arguments != null) {
 			needFinishFragment = arguments.getBoolean("needFinishFragment", true);
@@ -693,16 +710,14 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 	@Override
 	public void onFragmentDestroy() {
+		if (observersGroup != null) {
+			observersGroup.removeAllObservers();
+			observersGroup = null;
+		}
 		super.onFragmentDestroy();
-		getNotificationCenter().removeObserver(this, NotificationCenter.didReceiveNewMessages);
-		getNotificationCenter().removeObserver(this, NotificationCenter.messagesDeleted);
-		getNotificationCenter().removeObserver(this, NotificationCenter.activeGroupCallsUpdated);
-		getNotificationCenter().removeObserver(this, NotificationCenter.chatInfoDidLoad);
-		getNotificationCenter().removeObserver(this, NotificationCenter.groupCallUpdated);
 	}
 
-	@SuppressLint("UseCompatLoadingForDrawables")
-    @Override
+	@Override
 	public View createView(Context context) {
 		actionBar.setBackButtonDrawable(new BackDrawable(false));
 		actionBar.setAllowOverlayTitle(true);
@@ -734,14 +749,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		contentView = new FrameLayout(context);
 
 		fragmentView = contentView;
-		fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+		ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundGray, getResourceProvider());
 
 		flickerLoadingView = new FlickerLoadingView(context);
 		flickerLoadingView.setViewType(FlickerLoadingView.CALL_LOG_TYPE);
 		flickerLoadingView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 		flickerLoadingView.showDate(false);
 		emptyView = new EmptyTextProgressView(context, flickerLoadingView);
-		contentView.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
 		listView.setClipToPadding(false);
 		listView.setEmptyView(emptyView);
@@ -1031,7 +1045,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		showDialog(alertDialog);
 		TextView button = (TextView) alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
 		if (button != null) {
-			button.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+			ThemeBind.textColor(button, Theme.key_text_RedBold);
 		}
 	}
 
@@ -1389,40 +1403,17 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
-        ThemeDescription.ThemeDescriptionDelegate cellDelegate = () -> {
-			if (listView != null) {
-				int count = listView.getChildCount();
-				for (int a = 0; a < count; a++) {
-					View child = listView.getChildAt(a);
-					if (child instanceof CallCell) {
-						CallCell cell = (CallCell) child;
-						cell.profileSearchCell.update(0);
-					}
-				}
-			}
-
-
-		};
+        ThemeDescription.ThemeDescriptionDelegate cellDelegate = this::cellDelegateThemeColors;
 
 		themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
 
 //		themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
-		themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
-		themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_actionBarDefaultIcon));
-		themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-		themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
 
-		themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
-		themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
 
-		themeDescriptions.add(new ThemeDescription(emptyView, ThemeDescription.FLAG_TEXTCOLOR, new Class[]{EmptyTextProgressView.class}, new String[]{"emptyTextView1"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
-		themeDescriptions.add(new ThemeDescription(emptyView, ThemeDescription.FLAG_TEXTCOLOR, new Class[]{EmptyTextProgressView.class}, new String[]{"emptyTextView2"}, null, null, null, Theme.key_emptyListPlaceholder));
 
 		themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{LoadingCell.class}, new String[]{"progressBar"}, null, null, null, Theme.key_progressCircle));
 
-		themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_BACKGROUNDFILTER, new Class[]{TextInfoPrivacyCell.class}, null, null, null, Theme.key_windowBackgroundGrayShadow));
-		themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextInfoPrivacyCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText4));
 
 		if (floatingButton != null) {
 			themeDescriptions.add(new ThemeDescription(floatingButton, ThemeDescription.FLAG_IMAGECOLOR, null, null, null, null, Theme.key_chats_actionIcon));
@@ -1445,19 +1436,16 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundBlue));
 		themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundPink));
 
-		themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, null, new Drawable[]{greenDrawable, greenDrawable2, Theme.calllog_msgCallUpRedDrawable, Theme.calllog_msgCallDownRedDrawable}, null, Theme.key_windowBackgroundWhiteGrayText3));
-		themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, null, new Drawable[]{redDrawable, redDrawable2, Theme.calllog_msgCallUpGreenDrawable, Theme.calllog_msgCallDownGreenDrawable}, null, Theme.key_fill_RedNormal));
-		themeDescriptions.add(new ThemeDescription(flickerLoadingView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
 
-		themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_BACKGROUNDFILTER, new Class[]{ShadowSectionCell.class}, null, null, null, Theme.key_windowBackgroundGrayShadow));
 
-		themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{HeaderCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlueHeader));
 
 		return themeDescriptions;
 	}
 
 	public static void showCallLinkSheet(Context context, int currentAccount, TLRPC.InputGroupCall inputGroupCall, String link, Theme.ResourcesProvider resourcesProvider, boolean withJoinButton, boolean creator) {
 		final BottomSheet.Builder b = new BottomSheet.Builder(context, false, resourcesProvider, Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
+		b.bottomSheet.setBackgroundColorKey(Theme.key_dialogBackground);
+		b.bottomSheet.fixNavigationBarKey(Theme.key_dialogBackground);
 
 		final String[] currentLink = new String[] { link };
 		final LinearLayout linearLayout = new LinearLayout(context);
@@ -1476,14 +1464,14 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		imageView.setScaleX(2f);
 		imageView.setScaleY(2f);
 		circle.addView(imageView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
-		circle.setBackground(Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)));
+		ThemeBind.fillBackground(circle, Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
 		topView.addView(circle, LayoutHelper.createFrame(80, 80, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
 
 		final ImageView optionsView = new ImageView(context);
 		optionsView.setScaleType(ImageView.ScaleType.CENTER);
 		optionsView.setImageResource(R.drawable.ic_ab_other);
-		optionsView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider), PorterDuff.Mode.SRC_IN));
-		optionsView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider)));
+		ThemeBind.colorFilter(optionsView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider, PorterDuff.Mode.SRC_IN);
+		ThemeBind.selectorBackground(optionsView, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
 		if (creator) {
 			topView.addView(optionsView, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.TOP, 0, 0, 0, 0));
 		}
@@ -1504,7 +1492,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			formattedLink = formattedLink.substring("https://".length());
 		FrameLayout linkContainer = new FrameLayout(context);
 		ScaleStateListAnimator.apply(linkContainer, .01f, 1.2f);
-		linkContainer.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), Theme.blendOver(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), Theme.getColor(Theme.key_listSelector, resourcesProvider)), 12, 12));
+		ThemeBind.selectorBackground(linkContainer, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), Theme.blendOver(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), Theme.getColor(Theme.key_listSelector, resourcesProvider)), 12, 12), ThemeBind.of(Theme.key_windowBackgroundGray), ThemeBind.blendOver(Theme.key_windowBackgroundGray, Theme.key_listSelector), resourcesProvider);
 		linearLayout.addView(linkContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 16, 0, 16, 0));
 
 		LinkSpanDrawable.LinksTextView linkText = TextHelper.makeLinkTextView(context, 13, Theme.key_windowBackgroundWhiteBlackText, false, resourcesProvider);
@@ -1516,7 +1504,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		linkOptionsView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_ab_other));
 		linkOptionsView.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
 		linkOptionsView.setScaleType(ImageView.ScaleType.CENTER);
-		linkOptionsView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider), PorterDuff.Mode.SRC_IN));
+		ThemeBind.colorFilter(linkOptionsView, Theme.key_dialogTextGray3, resourcesProvider, PorterDuff.Mode.SRC_IN);
 		linkContainer.addView(linkOptionsView, LayoutHelper.createFrame(40, 48, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
 		LinearLayout buttonsLayout = new LinearLayout(context);
@@ -1558,7 +1546,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				}
 			};
 			or.setGravity(Gravity.CENTER);
-			or.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+			ThemeBind.textColor(or, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
 			or.setText(" " + getString(R.string.GroupCallCreatedLinkJoinOr) + " ");
 			or.setTextSize(14);
 			linearLayout.addView(or, LayoutHelper.createLinear(190, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 28, 12, 28, 8));
@@ -1840,4 +1828,59 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		floatingButton.setClickable(!hide);
 		floatingButton.animate().translationY(hide ? dp(100) : 0).setDuration(300).setInterpolator(floatingInterpolator).start();
 	}
+
+    @Override
+    public void onThemeColorsChanged() {
+        try {
+            super.onThemeColorsChanged();
+            cellDelegateThemeColors();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void cellDelegateThemeColors() {
+        if (listView != null) {
+            int count = listView.getChildCount();
+            for (int a = 0; a < count; a++) {
+                View child = listView.getChildAt(a);
+                if (child instanceof CallCell) {
+                    CallCell cell = (CallCell) child;
+                    cell.profileSearchCell.update(0);
+                }
+            }
+        }
+    }
+
+    /** theme editor: colors this page shows (former ThemeDescription keys) */
+    @Override
+    public void addThemeColorKeys(HashSet<Integer> keys) {
+        super.addThemeColorKeys(keys);
+        keys.add(Theme.key_windowBackgroundWhiteBlueHeader);
+        keys.add(Theme.key_windowBackgroundGrayShadow);
+        keys.add(Theme.key_fill_RedNormal);
+        keys.add(Theme.key_windowBackgroundWhiteGrayText3);
+        keys.add(Theme.key_avatar_backgroundPink);
+        keys.add(Theme.key_avatar_backgroundBlue);
+        keys.add(Theme.key_avatar_backgroundCyan);
+        keys.add(Theme.key_avatar_backgroundGreen);
+        keys.add(Theme.key_avatar_backgroundViolet);
+        keys.add(Theme.key_avatar_backgroundOrange);
+        keys.add(Theme.key_avatar_backgroundRed);
+        keys.add(Theme.key_avatar_text);
+        keys.add(Theme.key_chats_secretName);
+        keys.add(Theme.key_chats_name);
+        keys.add(Theme.key_windowBackgroundWhiteBlueText3);
+        keys.add(Theme.key_chats_verifiedBackground);
+        keys.add(Theme.key_chats_verifiedCheck);
+        keys.add(Theme.key_telegram_color_text);
+        keys.add(Theme.key_windowBackgroundWhiteGrayText4);
+        keys.add(Theme.key_emptyListPlaceholder);
+        keys.add(Theme.key_windowBackgroundWhiteBlackText);
+        keys.add(Theme.key_divider);
+        keys.add(Theme.key_actionBarDefaultSelector);
+        keys.add(Theme.key_actionBarDefaultTitle);
+        keys.add(Theme.key_actionBarDefaultIcon);
+        keys.add(Theme.key_actionBarDefault);
+    }
 }

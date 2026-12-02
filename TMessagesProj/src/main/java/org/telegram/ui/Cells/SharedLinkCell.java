@@ -67,7 +67,7 @@ import top.qwq2333.gen.Config;
 import top.qwq2333.nullgram.config.ConfigManager;
 import top.qwq2333.nullgram.utils.Defines;
 
-public class SharedLinkCell extends FrameLayout {
+public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
     private final static int SPOILER_TYPE_LINK = 0,
             SPOILER_TYPE_DESCRIPTION = 1,
             SPOILER_TYPE_DESCRIPTION2 = 2;
@@ -618,6 +618,12 @@ public class SharedLinkCell extends FrameLayout {
         }
         checkBox.measure(MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY));
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), Math.max(dp(76), height + dp(17)) + (needDivider ? 1 : 0));
+    }
+
+    @Override
+    public void updateColors() {
+        titleTextPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+        invalidate();
     }
 
     public void setLink(MessageObject messageObject, boolean divider) {

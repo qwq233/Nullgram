@@ -1,9 +1,8 @@
 package org.telegram.ui.Components.blur3.drawable.color;
 
-import androidx.core.graphics.ColorUtils;
-
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 
 public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundColorProvider {
 
@@ -35,7 +34,18 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
         return AndroidUtilities.computePerceivedBrightness(color) < .721f;
     }
 
+    private int themeGeneration = ThemeBind.generation();
+
+    // not a view: nothing dispatches updateColors() on theme switches for every owner, so the getters refresh lazily
+    private void checkThemeGeneration() {
+        final int generation = ThemeBind.generation();
+        if (themeGeneration != generation) {
+            updateColors();
+        }
+    }
+
     public void updateColors() {
+        themeGeneration = ThemeBind.generation();
         final int color = Theme.getColor(backgroundColorId, resourcesProvider);
         backgroundColor = Theme.multAlpha(color, alpha);
 
@@ -52,21 +62,25 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
 
     @Override
     public int getShadowColor() {
+        checkThemeGeneration();
         return shadowColor;
     }
 
     @Override
     public int getBackgroundColor() {
+        checkThemeGeneration();
         return backgroundColor;
     }
 
     @Override
     public int getStrokeColorTop() {
+        checkThemeGeneration();
         return strokeColorTop;
     }
 
     @Override
     public int getStrokeColorBottom() {
+        checkThemeGeneration();
         return strokeColorBottom;
     }
 }

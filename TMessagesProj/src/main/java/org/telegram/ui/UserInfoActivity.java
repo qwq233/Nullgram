@@ -19,20 +19,24 @@
 
 package org.telegram.ui;
 
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.ChatObject;
+
+import org.telegram.ui.Components.RecyclerListView;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.replaceArrows;
-import static org.telegram.messenger.AndroidUtilities.replaceSingleLink;
 import static org.telegram.messenger.AndroidUtilities.replaceSingleTag;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.ui.Cells.TextCell.applyNewSpan;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
-import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.EditText;
@@ -40,16 +44,15 @@ import android.widget.EditText;
 import androidx.annotation.Keep;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Utilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.BotWebViewVibrationEffect;
-import org.telegram.messenger.BuildVars;
-import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
-import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -57,8 +60,8 @@ import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Business.BusinessChatbotController;
 import org.telegram.ui.Business.ChatbotsActivity;
 import org.telegram.ui.Business.LocationActivity;
@@ -95,17 +98,18 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     }
 
     private static final int done_button = 1;
-    private CrossfadeDrawable doneButtonDrawable;
     private ActionBarMenuItem doneButton;
+    private CrossfadeDrawable doneButtonDrawable;
+    private boolean saving;
 
     public UniversalRecyclerView listView;
 
     @Override
     public boolean onFragmentCreate() {
-        getNotificationCenter().addObserver(this, NotificationCenter.userInfoDidLoad);
-        getNotificationCenter().addObserver(this, NotificationCenter.privacyRulesUpdated);
-        getNotificationCenter().addObserver(this, NotificationCenter.updateInterfaces);
-        getNotificationCenter().addObserver(this, NotificationCenter.updatedChatbot);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.userInfoDidLoad);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.privacyRulesUpdated);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.updateInterfaces);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.updatedChatbot);
         getContactsController().loadPrivacySettings();
         BusinessChatbotController.getInstance(currentAccount).load(null);
         return super.onFragmentCreate();
@@ -281,15 +285,22 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             }
             }
         });
-        Drawable checkmark = context.getResources().getDrawable(R.drawable.ic_ab_done).mutate();
-        checkmark.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultIcon), PorterDuff.Mode.MULTIPLY));
-        doneButtonDrawable = new CrossfadeDrawable(checkmark, new CircularProgressDrawable(Theme.getColor(Theme.key_actionBarDefaultIcon)));
+        final Drawable checkmark = context.getResources().getDrawable(R.drawable.ic_ab_done).mutate();
+        checkmark.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultIcon), PorterDuff.Mode.MULTIPLY));
+        doneButtonDrawable = new CrossfadeDrawable(checkmark, new CircularProgressDrawable(getThemedColor(Theme.key_actionBarDefaultIcon)));
+        doneButtonDrawable.setProgress(saving ? 1f : 0f);
         doneButton = actionBar.createMenu().addItemWithWidth(done_button, doneButtonDrawable, dp(56), LocaleController.getString(R.string.Done));
         checkDone(false);
 
         setValue();
 
         return fragmentView;
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        listView.setPadding(0, 0, 0, bottom);
+        listView.setClipToPadding(false);
     }
 
     private static final int BUTTON_BIRTHDAY = 1;
@@ -565,20 +576,22 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     private void checkDone(boolean animated) {
         if (doneButton == null) return;
         final boolean hasChanges = hasChanges();
+        final float progress = hasChanges ? 1f : 0f;
         doneButton.setEnabled(hasChanges);
         if (animated) {
-            doneButton.animate().alpha(hasChanges ? 1.0f : 0.0f).scaleX(hasChanges ? 1.0f : 0.0f).scaleY(hasChanges ? 1.0f : 0.0f).setDuration(180).start();
+            doneButton.animate().alpha(progress).scaleX(progress).scaleY(progress).setDuration(180).start();
         } else {
-            doneButton.setAlpha(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleX(hasChanges ? 1.0f : 0.0f);
-            doneButton.setScaleY(hasChanges ? 1.0f : 0.0f);
+            doneButton.animate().cancel();
+            doneButton.setAlpha(progress);
+            doneButton.setScaleX(progress);
+            doneButton.setScaleY(progress);
         }
     }
 
     private boolean wasSaved = false;
     private int shiftDp = -4;
     private void processDone(boolean error) {
-        if (doneButtonDrawable.getProgress() > 0f) return;
+        if (saving) return;
 
         if (error && TextUtils.isEmpty(firstNameEdit.getText())) {
             BotWebViewVibrationEffect.APP_ERROR.vibrate();
@@ -586,12 +599,11 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             return;
         }
 
-        doneButtonDrawable.animateToProgress(1f);
         TLRPC.User user = getUserConfig().getCurrentUser();
         TLRPC.UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
         if (user == null || userFull == null) return;
 
-        ArrayList<TLObject> requests = new ArrayList<TLObject>();
+        ArrayList<TLObject> requests = new ArrayList<>();
 
         if (
             !TextUtils.isEmpty(firstNameEdit.getText()) &&
@@ -604,50 +616,30 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             TL_account.updateProfile req1 = new TL_account.updateProfile();
 
             req1.flags |= 1;
-            req1.first_name = user.first_name = firstNameEdit.getText().toString();
+            req1.first_name = firstNameEdit.getText().toString();
 
             req1.flags |= 2;
-            req1.last_name = user.last_name = lastNameEdit.getText().toString();
+            req1.last_name = lastNameEdit.getText().toString();
 
             req1.flags |= 4;
-            req1.about = userFull.about = bioEdit.getText().toString();
-            userFull.flags = TextUtils.isEmpty(userFull.about) ? (userFull.flags & ~2) : (userFull.flags | 2);
+            req1.about = bioEdit.getText().toString();
 
             requests.add(req1);
         }
 
-        TL_account.TL_birthday oldBirthday = userFull != null ? userFull.birthday : null;
         if (!birthdaysEqual(currentBirthday, birthday)) {
             TL_account.updateBirthday req = new TL_account.updateBirthday();
             if (birthday != null) {
-                userFull.flags2 |= 32;
-                userFull.birthday = birthday;
                 req.flags |= 1;
                 req.birthday = birthday;
-            } else {
-                userFull.flags2 &=~ 32;
-                userFull.birthday = null;
             }
             requests.add(req);
-            getMessagesController().invalidateContentSettings();
-
-            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.premiumPromoUpdated);
         }
 
-        if (currentChannel != (channel != null ? channel.id : 0)) {
+        final long requestedChannelId = channel != null ? channel.id : 0;
+        if (currentChannel != requestedChannelId) {
             TL_account.updatePersonalChannel req = new TL_account.updatePersonalChannel();
             req.channel = MessagesController.getInputChannel(channel);
-            if (channel != null) {
-                userFull.flags |= 64;
-                if (userFull.personal_channel_id != channel.id) {
-                    userFull.personal_channel_message = 0;
-                }
-                userFull.personal_channel_id = channel.id;
-            } else {
-                userFull.flags &=~ 64;
-                userFull.personal_channel_message = 0;
-                userFull.personal_channel_id = 0;
-            }
             requests.add(req);
         }
 
@@ -656,12 +648,14 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             return;
         }
 
-        final int[] requestsReceived = new int[] { 0 };
+        saving = true;
+        doneButtonDrawable.animateToProgress(1f);
+        final int[] remaining = { requests.size() };
+        final int[] saved = { 0 };
         for (int i = 0; i < requests.size(); ++i) {
             final TLObject req = requests.get(i);
             getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 if (err != null) {
-                    doneButtonDrawable.animateToProgress(0f);
                     if (req instanceof TL_account.updateBirthday && err.text != null && err.text.startsWith("FLOOD_WAIT_")) {
                         if (getContext() != null) {
                             showDialog(
@@ -675,32 +669,46 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                     } else {
                         BulletinFactory.showError(err);
                     }
-                    if (req instanceof TL_account.updateBirthday) {
-                        if (oldBirthday != null) {
-                            userFull.flags |= 32;
-                        } else {
-                            userFull.flags &=~ 32;
-                        }
-                        userFull.birthday = oldBirthday;
-                        getMessagesStorage().updateUserInfo(userFull, false);
-                    }
-                } else if (res instanceof TLRPC.TL_boolFalse) {
-                    doneButtonDrawable.animateToProgress(0f);
+                } else if (res == null || res instanceof TLRPC.TL_boolFalse) {
                     BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
                 } else {
                     wasSaved = true;
-                    requestsReceived[0]++;
-                    if (requestsReceived[0] == requests.size()) {
+                    saved[0]++;
+                    if (req instanceof TL_account.updateProfile profile) {
+                        currentFirstName = user.first_name = profile.first_name;
+                        currentLastName = user.last_name = profile.last_name;
+                        currentBio = userFull.about = profile.about;
+                        userFull.flags = TextUtils.isEmpty(profile.about) ? (userFull.flags & ~2) : (userFull.flags | 2);
+                    } else if (req instanceof TL_account.updateBirthday birthdayUpdate) {
+                        currentBirthday = userFull.birthday = birthdayUpdate.birthday;
+                        userFull.flags2 = currentBirthday != null ? (userFull.flags2 | 32) : (userFull.flags2 & ~32);
+                        getMessagesController().invalidateContentSettings();
+                        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.premiumPromoUpdated);
+                    } else if (req instanceof TL_account.updatePersonalChannel) {
+                        if (userFull.personal_channel_id != requestedChannelId) {
+                            userFull.personal_channel_message = 0;
+                        }
+                        currentChannel = userFull.personal_channel_id = requestedChannelId;
+                        userFull.flags2 = requestedChannelId != 0 ? (userFull.flags2 | 64) : (userFull.flags2 & ~64);
+                    }
+                }
+                if (--remaining[0] == 0) {
+                    saving = false;
+                    doneButtonDrawable.animateToProgress(0f);
+                    if (saved[0] > 0) {
+                        getMessagesStorage().updateUserInfo(userFull, false);
+                        getUserConfig().saveConfig(true);
+                        getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
+                        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME);
+                    }
+                    if (saved[0] == requests.size()) {
                         finishFragment();
+                    } else {
+                        checkDone(true);
                     }
                 }
             }), ConnectionsManager.RequestFlagDoNotWaitFloodWait);
         }
-        getMessagesStorage().updateUserInfo(userFull, false);
-        getUserConfig().saveConfig(true);
-
-        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
-        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME);
     }
 
     public static class AdminedChannelsFetcher {
@@ -892,10 +900,5 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     @Override
     public boolean isSupportEdgeToEdge() {
         return true;
-    }
-    @Override
-    public void onInsets(int left, int top, int right, int bottom) {
-        listView.setPadding(0, 0, 0, bottom);
-        listView.setClipToPadding(false);
     }
 }

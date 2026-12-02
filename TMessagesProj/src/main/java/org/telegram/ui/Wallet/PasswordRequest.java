@@ -25,6 +25,7 @@ import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LaunchActivity;
@@ -81,20 +82,37 @@ public class PasswordRequest {
         init(currentAccount, null, makeRequest, null, null, done, sheet, progress, new RequestScope(cleanup));
     }
 
+    /**
+     * {@code cancelled} runs once when the request ends without {@code done}: the password screen was closed or
+     * couldn't be shown. Without it such a request just ends, and the caller never hears of it.
+     */
+    public static <Result extends TLObject> void open(
+        int currentAccount,
+        Utilities.CallbackReturn<TLRPC.InputCheckPasswordSRP, TLMethod<Result>> makeRequest,
+        Utilities.Callback3<Result, TLRPC.TL_error, TLRPC.InputCheckPasswordSRP> done,
+        boolean sheet, boolean progress, Runnable cleanup, Runnable cancelled
+    ) {
+        init(currentAccount, makeRequest, null, null, null, done, sheet, progress, new RequestScope(cleanup, cancelled));
+    }
+
     private static final class RequestScope {
         final Runnable cleanup;
+        final Runnable cancelled;
         boolean finished;
         boolean delivering;
-        RequestScope(Runnable cleanup) { this.cleanup = cleanup; }
+        RequestScope(Runnable cleanup) { this(cleanup, null); }
+        RequestScope(Runnable cleanup, Runnable cancelled) { this.cleanup = cleanup; this.cancelled = cancelled; }
         void close() {
             if (finished) return;
             finished = true;
             if (cleanup != null) cleanup.run();
+            // closed with done not running: nothing runs after finished, so it is either done or cancelled, once
+            if (cancelled != null && !delivering) cancelled.run();
         }
         TwoStepVerificationActivity passwordFragment() {
             return new TwoStepVerificationActivity() {
                 @Override public void onFragmentDestroy() {
-                    if (cleanup != null && !delivering) RequestScope.this.close();
+                    if ((cleanup != null || cancelled != null) && !delivering) RequestScope.this.close();
                     super.onFragmentDestroy();
                 }
             };
@@ -164,7 +182,7 @@ public class PasswordRequest {
                                 builder.setView(linearLayout);
 
                                 TextView messageTextView = new TextView(parentActivity);
-                                messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                                ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                 messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                 messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
                                 messageTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.WithdrawChannelAlertText)));
@@ -177,10 +195,10 @@ public class PasswordRequest {
                                 ImageView dotImageView = new ImageView(parentActivity);
                                 dotImageView.setImageResource(R.drawable.list_circle);
                                 dotImageView.setPadding(LocaleController.isRTL ? AndroidUtilities.dp(11) : 0, AndroidUtilities.dp(9), LocaleController.isRTL ? 0 : AndroidUtilities.dp(11), 0);
-                                dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
+                                ThemeBind.colorFilter(dotImageView, Theme.key_dialogTextBlack, PorterDuff.Mode.MULTIPLY);
 
                                 messageTextView = new TextView(parentActivity);
-                                messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                                ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                 messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                 messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
                                 messageTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.EditAdminTransferAlertText1)));
@@ -199,10 +217,10 @@ public class PasswordRequest {
                                 dotImageView = new ImageView(parentActivity);
                                 dotImageView.setImageResource(R.drawable.list_circle);
                                 dotImageView.setPadding(LocaleController.isRTL ? AndroidUtilities.dp(11) : 0, AndroidUtilities.dp(9), LocaleController.isRTL ? 0 : AndroidUtilities.dp(11), 0);
-                                dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
+                                ThemeBind.colorFilter(dotImageView, Theme.key_dialogTextBlack, PorterDuff.Mode.MULTIPLY);
 
                                 messageTextView = new TextView(parentActivity);
-                                messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                                ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                 messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                 messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
                                 messageTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.EditAdminTransferAlertText2)));
@@ -219,7 +237,7 @@ public class PasswordRequest {
                                     builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                                 } else {
                                     messageTextView = new TextView(parentActivity);
-                                    messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                                    ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
                                     messageTextView.setText(LocaleController.getString(R.string.EditAdminTransferAlertText3));

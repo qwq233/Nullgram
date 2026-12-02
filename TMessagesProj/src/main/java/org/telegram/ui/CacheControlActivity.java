@@ -92,6 +92,7 @@ import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.Cells.HeaderCell;
@@ -122,6 +123,7 @@ import org.telegram.ui.Components.StorageDiagramView;
 import org.telegram.ui.Components.StorageUsageView;
 import org.telegram.ui.Components.TypefaceSpan;
 import org.telegram.ui.Storage.CacheModel;
+
 
 import java.io.File;
 import java.util.ArrayList;
@@ -321,7 +323,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
         canceled = false;
-        getNotificationCenter().addObserver(this, NotificationCenter.didClearDatabase);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.didClearDatabase);
         databaseSize = MessagesStorage.getInstance(currentAccount).getDatabaseSize();
         loadingDialogs = true;
 
@@ -876,12 +878,12 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     boolean isTemp = namelc.endsWith(".tmp") || namelc.endsWith(".temp") || namelc.endsWith(".preload");
 
                     if (
-                        isMusic && docType == LISTDIR_DOCTYPE_OTHER_THAN_MUSIC ||
-                        !isMusic && docType == LISTDIR_DOCTYPE_MUSIC ||
-                        isEmoji && docType == LISTDIR_DOCTYPE2_OTHER ||
-                        !isEmoji && docType == LISTDIR_DOCTYPE2_EMOJI ||
-                        isTemp && docType == LISTDIR_DOCTYPE2_OTHER ||
-                        !isTemp && docType == LISTDIR_DOCTYPE2_TEMP
+                            isMusic && docType == LISTDIR_DOCTYPE_OTHER_THAN_MUSIC ||
+                                    !isMusic && docType == LISTDIR_DOCTYPE_MUSIC ||
+                                    isEmoji && docType == LISTDIR_DOCTYPE2_OTHER ||
+                                    !isEmoji && docType == LISTDIR_DOCTYPE2_EMOJI ||
+                                    isTemp && docType == LISTDIR_DOCTYPE2_OTHER ||
+                                    !isTemp && docType == LISTDIR_DOCTYPE2_TEMP
                     ) {
                         continue;
                     }
@@ -920,12 +922,12 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     boolean isTemp = namelc.endsWith(".tmp") || namelc.endsWith(".temp") || namelc.endsWith(".preload");
 
                     if (
-                        isMusic && docType == LISTDIR_DOCTYPE_OTHER_THAN_MUSIC ||
-                        !isMusic && docType == LISTDIR_DOCTYPE_MUSIC ||
-                        isEmoji && docType == LISTDIR_DOCTYPE2_OTHER ||
-                        !isEmoji && docType == LISTDIR_DOCTYPE2_EMOJI ||
-                        isTemp && docType == LISTDIR_DOCTYPE2_OTHER ||
-                        !isTemp && docType == LISTDIR_DOCTYPE2_TEMP
+                            isMusic && docType == LISTDIR_DOCTYPE_OTHER_THAN_MUSIC ||
+                                    !isMusic && docType == LISTDIR_DOCTYPE_MUSIC ||
+                                    isEmoji && docType == LISTDIR_DOCTYPE2_OTHER ||
+                                    !isEmoji && docType == LISTDIR_DOCTYPE2_EMOJI ||
+                                    isTemp && docType == LISTDIR_DOCTYPE2_OTHER ||
+                                    !isTemp && docType == LISTDIR_DOCTYPE2_TEMP
                     ) {
                         continue;
                     }
@@ -1248,7 +1250,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         actionModeClearButton = new TextView(context);
         actionModeClearButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         actionModeClearButton.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
-        actionModeClearButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+        ThemeBind.textColor(actionModeClearButton, Theme.key_featuredStickers_buttonText, resourceProvider);
         actionModeClearButton.setBackground(Theme.AdaptiveRipple.filledRectByKey(Theme.key_featuredStickers_addButton, 6));
         actionModeClearButton.setTypeface(AndroidUtilities.bold());
         actionModeClearButton.setGravity(Gravity.CENTER);
@@ -1296,7 +1298,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         };
         fragmentView = nestedSizeNotifierLayout;
         FrameLayout frameLayout = nestedSizeNotifierLayout;
-        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, resourceProvider);
 
         listView = new RecyclerListView(context) {
             @Override
@@ -1393,7 +1395,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         builder.setMessage(LocaleController.getString(R.string.ClearCacheForChats));
         builder.setPositiveButton(LocaleController.getString(R.string.Clear), (di, which) -> {
             DialogFileEntities mergedEntities = cacheModel.removeSelectedFiles();
-            if (mergedEntities.totalSize > 0) {
+            if (mergedEntities.filesCount > 0) {
                 cleanupDialogFiles(mergedEntities, null, null);
             }
             cacheModel.clearSelection();
@@ -1409,7 +1411,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         showDialog(dialog);
         TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
         if (button != null) {
-            button.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+            ThemeBind.textColor(button, Theme.key_text_RedBold);
         }
     }
 
@@ -1510,7 +1512,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                         cacheSize -= fileInfo.size;
                     }
                 }
-              //  cacheSize -= entitiesToDelete.totalSize;
+                //  cacheSize -= entitiesToDelete.totalSize;
             }else {
                 cacheSize -= entitiesToDelete.totalSize;
             }
@@ -1625,7 +1627,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         showDialog(alertDialog);
         TextView button = (TextView) alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
         if (button != null) {
-            button.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+            ThemeBind.textColor(button, Theme.key_text_RedBold);
         }
     }
 
@@ -1658,7 +1660,27 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         }
     }
 
-    class CacheChartHeader extends FrameLayout {
+    class CacheChartHeader extends FrameLayout implements Theme.Colorable {
+
+        @Override
+        public void updateColors() {
+            try {
+                if (loadingDrawable != null) {
+                    loadingDrawable.setColors(
+                        Theme.getColor(Theme.key_actionBarActionModeDefaultSelector),
+                        Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4), .2f)
+                    );
+                    invalidate();
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
+        @Override
+        public void addColorKeys(HashSet<Integer> colors) {
+            colors.add(Theme.key_actionBarActionModeDefaultSelector);
+        }
 
         AnimatedTextView title;
         TextView[] subtitle = new TextView[3];
@@ -1685,7 +1707,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             title.setTextSize(AndroidUtilities.dp(20));
             title.setText(LocaleController.getString(R.string.StorageUsage));
             title.setGravity(Gravity.CENTER);
-            title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText);
             addView(title, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 26, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
             for (int i = 0; i < 3; ++i) {
@@ -1704,14 +1726,14 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     subtitle[i].setAlpha(0);
                     subtitle[i].setVisibility(View.INVISIBLE);
                 }
-                subtitle[i].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
+                ThemeBind.textColor(subtitle[i], Theme.key_windowBackgroundWhiteGrayText4);
                 addView(subtitle[i], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, i == 2 ? 12 : -6, 0, 0));
             }
 
             int color = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4);
             loadingDrawable.setColors(
-                Theme.getColor(Theme.key_actionBarActionModeDefaultSelector),
-                Theme.multAlpha(color, .2f)
+                    Theme.getColor(Theme.key_actionBarActionModeDefaultSelector),
+                    Theme.multAlpha(color, .2f)
             );
             loadingDrawable.setRadiiDp(4);
             loadingDrawable.setCallback(this);
@@ -1719,9 +1741,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
         public void setData(boolean hasCache, float percent, float usedPercent) {
             title.setText(
-                hasCache ?
-                    LocaleController.getString(R.string.StorageUsage) :
-                    LocaleController.getString(R.string.StorageCleared)
+                    hasCache ?
+                            LocaleController.getString(R.string.StorageUsage) :
+                            LocaleController.getString(R.string.StorageCleared)
             );
             if (hasCache) {
                 if (percent < 0.01f) {
@@ -1788,10 +1810,10 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             setMeasuredDimension(fullWidth, height);
 
             progressRect.set(
-                (fullWidth - width) / 2f,
-                height - AndroidUtilities.dp(30),
-                (fullWidth + width) / 2f,
-                height - AndroidUtilities.dp(30 - 4)
+                    (fullWidth - width) / 2f,
+                    height - AndroidUtilities.dp(30),
+                    (fullWidth + width) / 2f,
+                    height - AndroidUtilities.dp(30 - 4)
             );
         }
 
@@ -1806,11 +1828,11 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             loadingBackgroundPaint.setColor(Theme.getColor(Theme.key_actionBarActionModeDefaultSelector));
             loadingBackgroundPaint.setAlpha((int) (loadingBackgroundPaint.getAlpha() * barAlpha));
             AndroidUtilities.rectTmp.set(
-                Math.max(
-                    progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), usedPercent * progressRect.width()),
-                    progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), percent * progressRect.width())
-                ) + AndroidUtilities.dp(1), progressRect.top,
-                progressRect.right, progressRect.bottom
+                    Math.max(
+                            progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), usedPercent * progressRect.width()),
+                            progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), percent * progressRect.width())
+                    ) + AndroidUtilities.dp(1), progressRect.top,
+                    progressRect.right, progressRect.bottom
             );
             if (AndroidUtilities.rectTmp.left < AndroidUtilities.rectTmp.right && AndroidUtilities.rectTmp.width() > AndroidUtilities.dp(3)) {
                 drawRoundRect(canvas, AndroidUtilities.rectTmp, AndroidUtilities.dp(AndroidUtilities.lerp(1, 2, loading)), AndroidUtilities.dp(2), loadingBackgroundPaint);
@@ -1823,10 +1845,10 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             usedPercentPaint.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_radioBackgroundChecked), Theme.getColor(Theme.key_actionBarActionModeDefaultSelector), .75f));
             usedPercentPaint.setAlpha((int) (usedPercentPaint.getAlpha() * barAlpha));
             AndroidUtilities.rectTmp.set(
-                progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), percent * progressRect.width()) + AndroidUtilities.dp(1),
-                progressRect.top,
-                progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), usedPercent * progressRect.width()),
-                progressRect.bottom
+                    progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), percent * progressRect.width()) + AndroidUtilities.dp(1),
+                    progressRect.top,
+                    progressRect.left + (1f - loading) * Math.max(AndroidUtilities.dp(4), usedPercent * progressRect.width()),
+                    progressRect.bottom
             );
             if (AndroidUtilities.rectTmp.width() > AndroidUtilities.dp(3)) {
                 drawRoundRect(canvas, AndroidUtilities.rectTmp, AndroidUtilities.dp(1), AndroidUtilities.dp(usedPercent > .97f ? 2 : 1), usedPercentPaint);
@@ -1882,7 +1904,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             percentsTextView = new AnimatedTextView(context, false, true, true);
             percentsTextView.setAnimationProperties(.35f, 0, 120, CubicBezierInterpolator.EASE_OUT);
             percentsTextView.setGravity(Gravity.CENTER_HORIZONTAL);
-            percentsTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            ThemeBind.textColor(percentsTextView, Theme.key_dialogTextBlack);
             percentsTextView.setTextSize(AndroidUtilities.dp(24));
             percentsTextView.setTypeface(AndroidUtilities.bold());
             addView(percentsTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 32, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 16 + 150 + 16 - 6, 0, 0));
@@ -1892,7 +1914,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
             title = new TextView(context);
             title.setGravity(Gravity.CENTER_HORIZONTAL);
-            title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            ThemeBind.textColor(title, Theme.key_dialogTextBlack);
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             title.setTypeface(AndroidUtilities.bold());
             title.setText(LocaleController.getString(R.string.ClearingCache));
@@ -1900,7 +1922,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
             subtitle = new TextView(context);
             subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
-            subtitle.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            ThemeBind.textColor(subtitle, Theme.key_dialogTextBlack);
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitle.setText(LocaleController.getString(R.string.ClearingCacheDescription));
             addView(subtitle, LayoutHelper.createFrame(240, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 16 + 150 + 16 + 28 + 16 + 5 + 30 + 18 + 10, 0, 0));
@@ -1917,12 +1939,12 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
-                MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(350), MeasureSpec.EXACTLY)
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(350), MeasureSpec.EXACTLY)
             );
         }
 
-        class ProgressView extends View {
+        class ProgressView extends View implements Theme.Colorable {
 
             Paint in = new Paint(Paint.ANTI_ALIAS_FLAG), out = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -1951,7 +1973,19 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 AndroidUtilities.rectTmp.set(0, 0, getMeasuredWidth() * progressT.set(this.progress), getMeasuredHeight());
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(3), AndroidUtilities.dp(3), in);
             }
-        }
+
+            @Override
+            public void updateColors() {
+                try {
+                    in.setColor(Theme.getColor(Theme.key_switchTrackChecked));
+                    out.setColor(Theme.multAlpha(Theme.getColor(Theme.key_switchTrackChecked), .2f));
+                    invalidate();
+
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+}
     }
 
     private class ClearCacheButtonInternal extends ClearCacheButton {
@@ -1961,15 +1995,15 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             ((MarginLayoutParams) button.getLayoutParams()).topMargin = AndroidUtilities.dp(5);
             button.setOnClickListener(e -> {
                 AlertDialog dialog =  new AlertDialog.Builder(getContext())
-                    .setTitle(LocaleController.getString(R.string.ClearCache) + (TextUtils.isEmpty(valueTextView.getText()) ? "" : " (" + valueTextView.getText() + ")"))
-                    .setMessage(LocaleController.getString(R.string.StorageUsageInfo))
-                    .setPositiveButton(textView.getText(), (di, v) -> doClearCache())
-                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                    .create();
+                        .setTitle(LocaleController.getString(R.string.ClearCache) + (TextUtils.isEmpty(valueTextView.getText()) ? "" : " (" + valueTextView.getText() + ")"))
+                        .setMessage(LocaleController.getString(R.string.StorageUsageInfo))
+                        .setPositiveButton(textView.getText(), (di, v) -> doClearCache())
+                        .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                        .create();
                 showDialog(dialog);
                 View clearButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
                 if (clearButton instanceof TextView) {
-                    ((TextView) clearButton).setTextColor(Theme.getColor(Theme.key_text_RedRegular));
+                    ThemeBind.textColor((TextView) clearButton, Theme.key_text_RedRegular);
                     clearButton.setBackground(Theme.getRoundRectSelectorDrawable(AndroidUtilities.dp(6), Theme.multAlpha(Theme.getColor(Theme.key_text_RedRegular), .12f)));
                 }
             });
@@ -2007,40 +2041,40 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }, 150);
 
             cleanupFolders(
-                (progressValue, next) -> {
-                    progress[0] = progressValue;
-                    nextSection[0] = next;
-                    AndroidUtilities.cancelRunOnUIThread(updateProgress);
-                    AndroidUtilities.runOnUIThread(updateProgress);
-                },
-                () -> AndroidUtilities.runOnUIThread(() -> {
-                    done[0] = true;
-                    cacheView.setProgress(1F);
-                    if (start[0] > 0) {
-                        AndroidUtilities.runOnUIThread(bottomSheet::dismiss, Math.max(0, 1000 - (System.currentTimeMillis() - start[0])));
-                    } else {
-                        bottomSheet.dismiss();
-                    }
-                })
+                    (progressValue, next) -> {
+                        progress[0] = progressValue;
+                        nextSection[0] = next;
+                        AndroidUtilities.cancelRunOnUIThread(updateProgress);
+                        AndroidUtilities.runOnUIThread(updateProgress);
+                    },
+                    () -> AndroidUtilities.runOnUIThread(() -> {
+                        done[0] = true;
+                        cacheView.setProgress(1F);
+                        if (start[0] > 0) {
+                            AndroidUtilities.runOnUIThread(bottomSheet::dismiss, Math.max(0, 1000 - (System.currentTimeMillis() - start[0])));
+                        } else {
+                            bottomSheet.dismiss();
+                        }
+                    })
             );
         }
 
         public void updateSize() {
             long size = (
-                (selected[0] ? photoSize : 0) +
-                (selected[1] ? videoSize : 0) +
-                (selected[2] ? documentsSize : 0) +
-                (selected[3] ? musicSize : 0) +
-                (selected[4] ? audioSize : 0) +
-                (selected[5] ? storiesSize : 0) +
-                (selected[6] ? stickersCacheSize : 0) +
-                (selected[7] ? cacheSize : 0) +
-                (selected[8] ? cacheTempSize : 0) +
-                (selected[9] ? logsSize : 0)
+                    (selected[0] ? photoSize : 0) +
+                            (selected[1] ? videoSize : 0) +
+                            (selected[2] ? documentsSize : 0) +
+                            (selected[3] ? musicSize : 0) +
+                            (selected[4] ? audioSize : 0) +
+                            (selected[5] ? storiesSize : 0) +
+                            (selected[6] ? stickersCacheSize : 0) +
+                            (selected[7] ? cacheSize : 0) +
+                            (selected[8] ? cacheTempSize : 0) +
+                            (selected[9] ? logsSize : 0)
             );
             setSize(
-                isAllSectionsSelected(),
-                size
+                    isAllSectionsSelected(),
+                    size
             );
         }
     }
@@ -2062,7 +2096,29 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         return true;
     }
 
-    public static class ClearCacheButton extends FrameLayout {
+    public static class ClearCacheButton extends FrameLayout implements Theme.Colorable {
+
+        @Override
+        public void updateColors() {
+            try {
+                if (textView != null) {
+                    textView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+                }
+                if (valueTextView != null) {
+                    valueTextView.setTextColor(Theme.blendOver(Theme.getColor(Theme.key_featuredStickers_addButton), Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_buttonText), .7f)));
+                }
+                if (button != null) {
+                    button.invalidate();
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
+        @Override
+        public void addColorKeys(HashSet<Integer> colors) {
+            colors.add(Theme.key_featuredStickers_addButton);
+        }
         FrameLayout button;
         AnimatedTextView.AnimatedTextDrawable textView;
         AnimatedTextView.AnimatedTextDrawable valueTextView;
@@ -2116,7 +2172,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 rtlTextView.setGravity(Gravity.CENTER);
                 rtlTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 rtlTextView.setTypeface(AndroidUtilities.bold());
-                rtlTextView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+                ThemeBind.textColor(rtlTextView, Theme.key_featuredStickers_buttonText);
                 button.addView(rtlTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
             }
 
@@ -2145,16 +2201,16 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
-                MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                heightMeasureSpec
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    heightMeasureSpec
             );
         }
 
         public void setSize(boolean allSelected, long size) {
             textView.setText((
-                allSelected ?
-                    LocaleController.getString(R.string.ClearCache) :
-                    LocaleController.getString(R.string.ClearSelectedCache)
+                    allSelected ?
+                            LocaleController.getString(R.string.ClearCache) :
+                            LocaleController.getString(R.string.ClearSelectedCache)
             ));
             valueTextView.setText(size <= 0 ? "" : AndroidUtilities.formatFileSize(size));
             setDisabled(size <= 0);
@@ -2431,7 +2487,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     view = new TextInfoPrivacyCell(mContext);
                     break;
                 case VIEW_TYPE_CACHE_VIEW_PAGER:
-                    view = cachedMediaLayout = new CachedMediaLayout(mContext, CacheControlActivity.this) {
+                    view = cachedMediaLayout = new CachedMediaLayout(mContext, CacheControlActivity.this, null) {
                         @Override
                         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightMeasureSpec) - (ActionBar.getCurrentActionBarHeight() / 2) - dp(12), MeasureSpec.EXACTLY));
@@ -2554,9 +2610,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 case VIEW_TYPE_CHART_HEADER:
                     if (cacheChartHeader != null && !calculating) {
                         cacheChartHeader.setData(
-                            totalSize > 0,
-                            totalDeviceSize <= 0 ? 0 : (float) totalSize / totalDeviceSize,
-                            totalDeviceFreeSize <= 0 || totalDeviceSize <= 0 ? 0 : (float) (totalDeviceSize - totalDeviceFreeSize) / totalDeviceSize
+                                totalSize > 0,
+                                totalDeviceSize <= 0 ? 0 : (float) totalSize / totalDeviceSize,
+                                totalDeviceFreeSize <= 0 || totalDeviceSize <= 0 ? 0 : (float) (totalDeviceSize - totalDeviceFreeSize) / totalDeviceSize
                         );
                     }
                     break;
@@ -2673,49 +2729,20 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
     @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
-        ThemeDescription.ThemeDescriptionDelegate deldegagte = () -> {
-            if (bottomSheet != null) {
-                bottomSheet.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
-            }
-
-            if (actionTextView != null) {
-                actionTextView.setBackground(Theme.AdaptiveRipple.filledRectByKey(Theme.key_featuredStickers_addButton, 4));
-            }
-        };
+        ThemeDescription.ThemeDescriptionDelegate deldegagte = this::deldegagteThemeColors;
         ArrayList<ThemeDescription> arrayList = new ArrayList<>();
 
         arrayList.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{TextSettingsCell.class, SlideChooseView.class, StorageUsageView.class, HeaderCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
-        arrayList.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
 
-        arrayList.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
-        arrayList.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_actionBarDefaultIcon));
-        arrayList.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-        arrayList.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
 
-        arrayList.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{TextSettingsCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{TextSettingsCell.class}, new String[]{"valueTextView"}, null, null, null, Theme.key_windowBackgroundWhiteValueText));
 
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{TextInfoPrivacyCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText4));
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{HeaderCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlueHeader));
         arrayList.add(new ThemeDescription(listView, 0, new Class[]{StorageUsageView.class}, new String[]{"paintFill"}, null, null, null, Theme.key_player_progressBackground));
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{StorageUsageView.class}, new String[]{"paintProgress"}, null, null, null, Theme.key_player_progress));
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{StorageUsageView.class}, new String[]{"telegramCacheTextView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText));
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{StorageUsageView.class}, new String[]{"freeSizeTextView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText));
         arrayList.add(new ThemeDescription(listView, 0, new Class[]{StorageUsageView.class}, new String[]{"calculationgTextView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText));
 
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{SlideChooseView.class}, null, null, null, Theme.key_switchTrack));
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{SlideChooseView.class}, null, null, null, Theme.key_switchTrackChecked));
-        arrayList.add(new ThemeDescription(listView, 0, new Class[]{SlideChooseView.class}, null, null, null, Theme.key_windowBackgroundWhiteGrayText));
 
         arrayList.add(new ThemeDescription(bottomSheetView, 0, null, null, null, null, Theme.key_windowBackgroundWhiteGrayText));
-        arrayList.add(new ThemeDescription(bottomSheetView, 0, new Class[]{CheckBoxCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
-        arrayList.add(new ThemeDescription(bottomSheetView, 0, new Class[]{CheckBoxCell.class}, new String[]{"valueTextView"}, null, null, null, Theme.key_windowBackgroundWhiteValueText));
-        arrayList.add(new ThemeDescription(bottomSheetView, 0, new Class[]{CheckBoxCell.class}, Theme.dividerPaint, null, null, Theme.key_divider));
-        arrayList.add(new ThemeDescription(bottomSheetView, 0, new Class[]{StorageDiagramView.class}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
 
-        arrayList.add(new ThemeDescription(null, 0, new Class[]{TextCheckBoxCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
         arrayList.add(new ThemeDescription(null, 0, null, null, null, deldegagte, Theme.key_dialogBackground));
 
         arrayList.add(new ThemeDescription(bottomSheetView, 0, null, null, null, null, Theme.key_statisticChartLine_blue));
@@ -2753,14 +2780,14 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             textView.setEllipsize(TextUtils.TruncateAt.END);
 //            textView.setEllipsizeByGradient(true);
             textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-            textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
             addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 21 : 72, 0, LocaleController.isRTL ? 72 : 21, 0));
 
             valueTextView = new AnimatedTextView(context, true, true, !LocaleController.isRTL);
             valueTextView.setAnimationProperties(.55f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
             valueTextView.setTextSize(AndroidUtilities.dp(16));
             valueTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
-            valueTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText, resourcesProvider));
+            ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
             addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, LocaleController.isRTL ? 21 : 72, 0, LocaleController.isRTL ? 72 : 21, 0));
 
             imageView = new BackupImageView(context);
@@ -2893,7 +2920,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.emojiLoaded);
+            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
         }
 
         @Override
@@ -3135,7 +3162,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             if (!AndroidUtilities.rectTmp2.contains((int) event.getX(), (int) event.getY() - actionBar.getMeasuredHeight())) {
                 return true;
             } else {
-                return cachedMediaLayout.viewPagerFixed.isCurrentTabFirst();
+                return cachedMediaLayout.getViewPager().isCurrentTabFirst();
             }
         }
         return true;
@@ -3160,9 +3187,67 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     public boolean isSupportEdgeToEdge() {
         return true;
     }
+
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
         listView.setPadding(0, AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() / 2, 0, bottom);
         listView.setClipToPadding(false);
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        try {
+            super.onThemeColorsChanged();
+            if (clearDatabaseItem != null) {
+                clearDatabaseItem.setIconColor(Theme.getColor(Theme.key_text_RedRegular));
+            }
+            deldegagteThemeColors();
+            applyThemeColorsHook();
+
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void applyThemeColorsHook() {
+        try {
+            if (clearDatabaseItem != null) {
+                clearDatabaseItem.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+            }
+            if (resetDatabaseItem != null) {
+                resetDatabaseItem.setIconColor(Theme.getColor(Theme.key_text_RedRegular));
+                resetDatabaseItem.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void deldegagteThemeColors() {
+        if (bottomSheet != null) {
+            bottomSheet.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
+        }
+
+        if (actionTextView != null) {
+            final int color = Theme.getColor(Theme.key_featuredStickers_addButton);
+            Theme.setSelectorDrawableColor(actionTextView.getBackground(), color, false);
+        }
+    }
+
+    /** theme editor: colors this page shows (former ThemeDescription keys) */
+    @Override
+    public void addThemeColorKeys(HashSet<Integer> keys) {
+        super.addThemeColorKeys(keys);
+        keys.add(Theme.key_divider);
+        keys.add(Theme.key_windowBackgroundWhiteValueText);
+        keys.add(Theme.key_switchTrackChecked);
+        keys.add(Theme.key_switchTrack);
+        keys.add(Theme.key_player_progress);
+        keys.add(Theme.key_windowBackgroundWhiteBlueHeader);
+        keys.add(Theme.key_windowBackgroundWhiteGrayText4);
+        keys.add(Theme.key_actionBarDefaultSelector);
+        keys.add(Theme.key_actionBarDefaultTitle);
+        keys.add(Theme.key_actionBarDefaultIcon);
+        keys.add(Theme.key_actionBarDefault);
     }
 }

@@ -41,19 +41,20 @@ public class StrokeDrawable extends Drawable {
 
     public void setColorProvider(BlurredBackgroundColorProvider colorProvider) {
         this.colorProvider = colorProvider;
-
         paintStrokeTop.setStyle(Paint.Style.STROKE);
         paintStrokeBottom.setStyle(Paint.Style.STROKE);
-
         updateColors();
     }
 
+    // not a view: nothing dispatches updateColors() for every owner on theme switches, so draw() refreshes once per theme update
+    private int themeGeneration = org.telegram.ui.ActionBar.ThemeBind.generation();
+
     public void updateColors() {
+        themeGeneration = org.telegram.ui.ActionBar.ThemeBind.generation();
         if (colorProvider == null) return;
 
         strokeColorTop = Theme.multAlpha(colorProvider.getStrokeColorTop(), alpha);
         strokeColorBottom = Theme.multAlpha(colorProvider.getStrokeColorBottom(), alpha);
-
         paintStrokeTop.setColor(strokeColorTop);
         paintStrokeTop.setStrokeWidth(dpf2(1));
         paintStrokeBottom.setColor(strokeColorBottom);
@@ -65,6 +66,13 @@ public class StrokeDrawable extends Drawable {
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        if (themeGeneration != org.telegram.ui.ActionBar.ThemeBind.generation()) {
+            try {
+                updateColors();
+            } catch (Exception e) {
+                org.telegram.messenger.FileLog.e(e);
+            }
+        }
         final float cx = getBounds().centerX();
         final float cy = getBounds().centerY();
         float radius = Math.min(getBounds().width(), getBounds().height()) / 2.0f - padding;

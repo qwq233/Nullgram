@@ -45,6 +45,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CircularProgressDrawable;
@@ -54,7 +55,7 @@ import org.telegram.ui.Components.Loadable;
 import org.telegram.ui.Components.LoadingDrawable;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 
-public class ButtonWithCounterView extends FrameLayout implements Loadable {
+public class ButtonWithCounterView extends FrameLayout implements Loadable, Theme.Colorable {
 
     private Theme.ResourcesProvider resourcesProvider;
 
@@ -89,7 +90,10 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
     public ButtonWithCounterView setNeutral() {
         this.neutral = true;
         setFilled(true);
-        setColor(Theme.getColor(Theme.key_buttonNeutral, resourcesProvider));
+        if (!customBackgroundColor) {
+            backgroundColor = Theme.getColor(Theme.key_buttonNeutral, resourcesProvider);
+            setFilledBackground(); // bound to key_buttonNeutral
+        }
         updateColors();
         return this;
     }
@@ -97,10 +101,11 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
     public void setRoundRadius(int radiusDp) {
         this.radiusDp = radiusDp;
         if (filled) {
-            setBackground(Theme.createRoundRectDrawable(dp(radiusDp), backgroundColor));
+            setFilledBackground();
         } else {
             setBackground(null);
         }
+        rippleView.setBackground(null); // new radius: recreate the ripple
         updateColors();
     }
 
@@ -108,7 +113,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
         if (this.filled == filled) return;
         this.filled = filled;
         if (filled) {
-            setBackground(Theme.createRoundRectDrawable(dp(radiusDp), backgroundColor));
+            setFilledBackground();
             text.setTypeface(AndroidUtilities.bold());
         } else {
             setBackground(null);
@@ -129,7 +134,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
         addView(rippleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         if (filled) {
-            setBackground(Theme.createRoundRectDrawable(dp(8), backgroundColor = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)));
+            ThemeBind.fillBackground(this, Theme.createRoundRectDrawable(dp(8), backgroundColor = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
         }
 
         paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -178,11 +183,31 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
         removeView(rippleView);
     }
 
+    private void setFilledBackground() {
+        final Drawable drawable = Theme.createRoundRectDrawable(dp(radiusDp), backgroundColor);
+        if (customBackgroundColor) {
+            setBackground(drawable);
+        } else {
+            ThemeBind.fillBackground(this, drawable, ThemeBind.of(neutral ? Theme.key_buttonNeutral : Theme.key_featuredStickers_addButton), resourcesProvider);
+        }
+    }
+
+    private boolean customTextColor;
+    private int textColorKey = -1;
+
+    /** text color from a theme key (instead of the default one), re-applied on theme changes */
+    public void setTextColorKey(int key) {
+        textColorKey = key;
+        customTextColor = false;
+        updateColors();
+    }
+
     public void setColor(int color) {
         if (filled) {
             customBackgroundColor = true;
             setBackground(Theme.createRoundRectDrawable(dp(radiusDp), backgroundColor = color));
         } else {
+            customTextColor = true;
             text.setTextColor(color);
             rippleView.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(color, .10f), radiusDp, radiusDp));
         }
@@ -190,22 +215,45 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
 
     public void updateColors(Theme.ResourcesProvider resourcesProvider) {
         this.resourcesProvider = resourcesProvider;
+        customTextColor = false;
         updateColors();
     }
 
+    /** also called on every theme update (Theme.Colorable): colors set by setTextColor / setColor are kept */
+    @Override
     public void updateColors() {
         if (!customBackgroundColor) {
             backgroundColor = Theme.getColor(neutral ? Theme.key_buttonNeutral : Theme.key_featuredStickers_addButton, resourcesProvider);
         }
-        text.setTextColor(Theme.getColor(filled ? (neutral ? Theme.key_buttonNeutralText : Theme.key_featuredStickers_buttonText) : Theme.key_featuredStickers_addButton, resourcesProvider));
-        if (filled) {
-            rippleView.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), radiusDp, radiusDp));
-        } else {
-            rippleView.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(text.getTextColor(), .10f), radiusDp, radiusDp));
+        if (!customTextColor) {
+            final int key = textColorKey >= 0 ? textColorKey : filled ? (neutral ? Theme.key_buttonNeutralText : Theme.key_featuredStickers_buttonText) : Theme.key_featuredStickers_addButton;
+            text.setTextColor(Theme.getColor(key, resourcesProvider));
         }
-        subText.setTextColor(Theme.getColor(filled ? (neutral ? Theme.key_buttonNeutralText : Theme.key_featuredStickers_buttonText) : Theme.key_featuredStickers_addButton, resourcesProvider));
+        if (filled) {
+            setRippleColor(Theme.getColor(Theme.key_listSelector, resourcesProvider));
+        } else if (!customTextColor) {
+            setRippleColor(Theme.multAlpha(text.getTextColor(), .10f));
+        }
+        if (!customTextColor) {
+            subText.setTextColor(Theme.getColor(filled ? (neutral ? Theme.key_buttonNeutralText : Theme.key_featuredStickers_buttonText) : Theme.key_featuredStickers_addButton, resourcesProvider));
+        }
         countText.setTextColor(backgroundColor);
         paint.setColor(Theme.getColor(Theme.key_featuredStickers_buttonText, resourcesProvider));
+        invalidate();
+    }
+
+    private int rippleColor;
+    private void setRippleColor(int color) {
+        final Drawable background = rippleView.getBackground();
+        if (background != null && rippleColor == color) {
+            return;
+        }
+        rippleColor = color;
+        if (background instanceof android.graphics.drawable.RippleDrawable) {
+            ((android.graphics.drawable.RippleDrawable) background).setColor(android.content.res.ColorStateList.valueOf(color));
+        } else {
+            rippleView.setBackground(Theme.createRadSelectorDrawable(color, radiusDp, radiusDp));
+        }
     }
 
     public void setCounterColor(int color) {
@@ -214,9 +262,11 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
     }
 
     public void setTextColor(int color) {
+        textColorKey = -1;
+        customTextColor = true;
         text.setTextColor(color);
         if (!filled) {
-            rippleView.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(text.getTextColor(), .10f), radiusDp, radiusDp));
+            setRippleColor(Theme.multAlpha(text.getTextColor(), .10f));
         }
     }
 
@@ -364,10 +414,16 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
                     invalidate();
                 }
             });
-            loadingAnimator.setDuration(320);
+            loadingAnimator.setDuration(scaleLoading ? 240 : 320);
             loadingAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
             loadingAnimator.start();
         }
+    }
+
+    // [AI-ALWAYS] opt-in: label scales 1 -> .8 + fades, centred spinner scales .6 -> 1 + fades in (no vertical slide)
+    private boolean scaleLoading;
+    public void setScaleLoading(boolean scaleLoading) {
+        this.scaleLoading = scaleLoading;
     }
 
     public void setFlickeringLoading(boolean flickeringLoading) {
@@ -522,10 +578,20 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
             if (loadingDrawable == null) {
                 loadingDrawable = new CircularProgressDrawable(text.getTextColor());
             }
-            int y = (int) ((1f - loadingT) * dp(24));
-            loadingDrawable.setBounds(0, y, getWidth(), y + getHeight());
-            loadingDrawable.setAlpha((int) (0xFF * loadingT));
-            loadingDrawable.draw(canvas);
+            if (scaleLoading) {
+                loadingDrawable.setBounds(0, 0, getWidth(), getHeight());
+                loadingDrawable.setAlpha((int) (0xFF * loadingT));
+                final float sc = AndroidUtilities.lerp(.6f, 1f, loadingT);
+                canvas.save();
+                canvas.scale(sc, sc, getWidth() / 2f, getHeight() / 2f);
+                loadingDrawable.draw(canvas);
+                canvas.restore();
+            } else {
+                int y = (int) ((1f - loadingT) * dp(24));
+                loadingDrawable.setBounds(0, y, getWidth(), y + getHeight());
+                loadingDrawable.setAlpha((int) (0xFF * loadingT));
+                loadingDrawable.draw(canvas);
+            }
             invalidate();
         }
 
@@ -533,8 +599,13 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
             boolean restore = false;
             if (loadingT != 0) {
                 canvas.save();
-                canvas.translate(0, (int) (loadingT * dp(-24)));
-                canvas.scale(1, 1f - .4f * loadingT);
+                if (scaleLoading) {
+                    final float sc = 1f - .2f * loadingT;
+                    canvas.scale(sc, sc, getWidth() / 2f, getHeight() / 2f);
+                } else {
+                    canvas.translate(0, (int) (loadingT * dp(-24)));
+                    canvas.scale(1, 1f - .4f * loadingT);
+                }
                 restore = true;
             }
             float textWidth = text.getCurrentWidth();

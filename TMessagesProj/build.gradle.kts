@@ -161,6 +161,7 @@ dependencies {
     compileOnly(libs.checker.compat.qual)
     compileOnly(libs.checker.qual)
     implementation(libs.firebase.messaging)
+    implementation(libs.firebase.pnv)
     implementation(libs.firebase.config)
     implementation(libs.firebase.appindexing)
     implementation(libs.play.services.vision)
@@ -279,6 +280,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        aidl = true
     }
 
     //noinspection WrongGradleMethod
@@ -287,6 +289,7 @@ android {
     defaultConfig {
         externalNativeBuild {
             cmake {
+                targets += listOf("tmessages.49", "twidget")
                 arguments += listOf(
                     "-DANDROID_STL=c++_static",
                     "-DANDROID_PLATFORM=android-27",

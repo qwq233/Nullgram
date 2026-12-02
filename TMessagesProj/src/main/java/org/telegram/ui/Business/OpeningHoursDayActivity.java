@@ -19,6 +19,11 @@
 
 package org.telegram.ui.Business;
 
+import org.telegram.messenger.FileLog;
+
+import org.telegram.ui.ActionBar.ThemeBind;
+
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
@@ -96,7 +101,7 @@ public class OpeningHoursDayActivity extends BaseFragment {
         });
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -224,6 +229,23 @@ public class OpeningHoursDayActivity extends BaseFragment {
             if (whenApplied != null) {
                 whenApplied.run();
             }
+        }
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        try {
+            if (listView != null) {
+                for (int i = 0; i < listView.getChildCount(); ++i) {
+                    final View child = listView.getChildAt(i);
+                    if (child instanceof TextCheckCell && ((TextCheckCell) child).itemId == BUTTON_ENABLE) {
+                        ThemeBind.backgroundColor(child, enabled ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
         }
     }
 }

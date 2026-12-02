@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import org.telegram.messenger.FileLog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -48,6 +49,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Adapters.FiltersView;
 import org.telegram.ui.Cells.DialogCell;
 import org.telegram.ui.Cells.TextCheckCell2;
@@ -671,11 +673,11 @@ public class CommunitySheet extends BottomSheet implements NotificationCenter.No
     private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private void init(Context context) {
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.chatInfoDidLoad);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.updateInterfaces);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.chatInfoDidLoad);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.updateInterfaces);
 
         backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
-        fixNavigationBar(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+        fixNavigationBarKey(Theme.key_windowBackgroundGray);
 
         containerView = new ContainerView(context);
 
@@ -1379,5 +1381,23 @@ public class CommunitySheet extends BottomSheet implements NotificationCenter.No
     @Override
     public void openHiddenStories() {
 
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        try {
+            super.onThemeColorsChanged();
+            final int gray = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+            if (backgroundPaint.getColor() != gray) {
+                setBackgroundColor(gray);
+                backgroundPaint.setColor(gray);
+                // navigation bar: follows the theme through fixNavigationBarKey (BottomSheet)
+                if (containerView != null) {
+                    containerView.invalidate();
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
     }
 }

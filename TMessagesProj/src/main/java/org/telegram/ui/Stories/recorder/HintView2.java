@@ -456,6 +456,8 @@ public class HintView2 extends View {
         float leftWidth = 0, rightWidth = 0;
         float prevLeftWidth = 0;
         float prevRightWidth = Float.MAX_VALUE;
+        int bestMid = -1;
+        float bestWidth = Float.MAX_VALUE;
 
         int dir = -1;
         for (int i = 0; i < 10; ++i) {
@@ -466,6 +468,10 @@ public class HintView2 extends View {
             leftWidth = measureCorrectly(text.subSequence(0, mid), paint);
             rightWidth = measureCorrectly(AndroidUtilities.getTrimmedString(text.subSequence(mid, text.length())), paint);
             lastMid = mid;
+            if (mid > 0 && mid < text.length() && Math.max(leftWidth, rightWidth) < bestWidth) {
+                bestWidth = Math.max(leftWidth, rightWidth);
+                bestMid = mid;
+            }
 
             if (leftWidth == prevLeftWidth && rightWidth == prevRightWidth) {
                 break;
@@ -483,9 +489,13 @@ public class HintView2 extends View {
             }
 
             if (mid <= 0 || mid >= text.length()) {
-                return text;
+                break;
             }
         }
+        if (bestMid < 0) {
+            return text;
+        }
+        lastMid = bestMid;
         return TextUtils.concat(
             AndroidUtilities.getTrimmedString(text.subSequence(0, lastMid)),
             "\n",
@@ -626,6 +636,121 @@ public class HintView2 extends View {
         this.joint = joint;
         this.jointTranslate = jointTranslatePx;
         return this;
+    }
+
+    /* Anchored, as the old HintView: the hint (as wide or as high as its parent along its arrow) moves to point at a view */
+
+    private View anchorView;
+    private float anchorX = Float.NaN, anchorY;
+    private float anchorGap, anchorOffsetX;
+    private final int[] anchorLocation = new int[2];
+
+    /** The space between the arrow's tip and the view it points at. */
+    public HintView2 setAnchorGap(float gapPx) {
+        anchorGap = gapPx;
+        return this;
+    }
+
+    /** Moves the point on the view the arrow points at along x. */
+    public HintView2 setAnchorOffsetX(float offsetPx) {
+        anchorOffsetX = offsetPx;
+        return this;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (changed && shown) {
+            updatePosition();
+        }
+    }
+
+    /** Points at the middle of the view's side; false when already shown for it (then the position is updated). */
+    public boolean showForView(View view, boolean animated) {
+        final boolean same = shown && anchorView == view;
+        anchorView = view;
+        anchorX = Float.NaN;
+        updatePosition();
+        if (same) {
+            return false;
+        }
+        show();
+        if (!animated) {
+            show.force(true);
+        }
+        return true;
+    }
+
+    /** Points at x, y in the coordinates of the parent. */
+    public void showAt(float x, float y, boolean animated) {
+        anchorView = null;
+        anchorX = x;
+        anchorY = y;
+        updatePosition();
+        if (shown) {
+            return;
+        }
+        show();
+        if (!animated) {
+            show.force(true);
+        }
+    }
+
+    public boolean isShowing() {
+        return shown;
+    }
+
+    @Nullable
+    public View getAnchorView() {
+        return anchorView;
+    }
+
+    /** Follows the view it points at, e.g. after a scroll. */
+    public void updatePosition() {
+        if (!(getParent() instanceof View) || anchorView == null && Float.isNaN(anchorX)) {
+            return;
+        }
+        if (!isLaidOut()) {
+            post(this::updatePosition);
+            return;
+        }
+        float x, y;
+        if (anchorView != null) {
+            anchorView.getLocationInWindow(anchorLocation);
+            final float left = anchorLocation[0], top = anchorLocation[1];
+            ((View) getParent()).getLocationInWindow(anchorLocation);
+            float l = left - anchorLocation[0];
+            final float t = top - anchorLocation[1];
+            final int w = anchorView.getWidth(), h = anchorView.getHeight();
+            l += anchorOffsetX;
+            switch (direction) {
+                case DIRECTION_LEFT: x = l + w + anchorGap; y = t + h / 2f; break;
+                case DIRECTION_TOP: x = l + w / 2f; y = t + h + anchorGap; break;
+                case DIRECTION_RIGHT: x = l - anchorGap; y = t + h / 2f; break;
+                default: x = l + w / 2f; y = t - anchorGap; break;
+            }
+        } else {
+            x = anchorX;
+            y = anchorY;
+        }
+        switch (direction) {
+            case DIRECTION_LEFT:
+                setTranslationX(x - (getLeft() + getPaddingLeft()));
+                setJointPx(0, y - getTop() - getPaddingTop());
+                break;
+            case DIRECTION_TOP:
+                setTranslationY(y - (getTop() + getPaddingTop()));
+                setJointPx(0, x - getLeft() - getPaddingLeft());
+                break;
+            case DIRECTION_RIGHT:
+                setTranslationX(x - (getLeft() + getWidth() - getPaddingRight()));
+                setJointPx(0, y - getTop() - getPaddingTop());
+                break;
+            default:
+                setTranslationY(y - (getTop() + getHeight() - getPaddingBottom()));
+                setJointPx(0, x - getLeft() - getPaddingLeft());
+                break;
+        }
     }
 
     public TextPaint getTextPaint() {
@@ -818,6 +943,10 @@ public class HintView2 extends View {
         backgroundPaint.setAlpha((int) (wasAlpha * alpha));
         canvas.drawPath(path, backgroundPaint);
         backgroundPaint.setAlpha(wasAlpha);
+        drawFlicker(canvas);
+    }
+
+    private void drawFlicker(Canvas canvas) {
         if (flicker) {
             final int delay = 4, duration = 1000;
             final int gradientWidth = dp(64);

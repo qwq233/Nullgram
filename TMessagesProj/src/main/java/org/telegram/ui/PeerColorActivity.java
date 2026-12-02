@@ -1,5 +1,9 @@
 package org.telegram.ui;
 
+import android.os.Build;
+
+import org.telegram.ui.ActionBar.ThemeBind;
+
 import static org.telegram.messenger.AndroidUtilities.distance;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
@@ -32,7 +36,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -66,6 +69,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.DocumentObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
@@ -133,6 +137,7 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 public class PeerColorActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
@@ -348,7 +353,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 //                            break;
                         case VIEW_TYPE_HEADER:
                             HeaderCell headerCell = new HeaderCell(getContext(), resourceProvider);
-                            headerCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                            ThemeBind.backgroundColor(headerCell, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
                             view = headerCell;
                             break;
                         case VIEW_TYPE_GIFT:
@@ -372,7 +377,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                             break;
                         case VIEW_TYPE_COLOR_PICKER:
                             PeerColorGrid colorPicker = peerColorPicker = new PeerColorGrid(getContext(), type, currentAccount, resourceProvider);
-                            colorPicker.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                            ThemeBind.backgroundColor(colorPicker, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
                             colorPicker.setSelected(selectedColor, false);
                             colorPicker.setOnColorClick(colorId -> {
                                 selectedColor = colorId;
@@ -406,7 +411,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                             break;
                         case VIEW_TYPE_TEXT:
                             TextCell textCell = new TextCell(getContext(), getResourceProvider());
-                            textCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                            ThemeBind.backgroundColor(textCell, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
                             view = textCell;
                             break;
                         case 4:
@@ -461,7 +466,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                         case VIEW_TYPE_TEXT:
                             TextCell textCell = (TextCell) holder.itemView;
                             textCell.updateColors();
-                            textCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                            ThemeBind.backgroundColor(textCell, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
                             textCell.updateColors();
                             if (position == clearRow) {
                                 textCell.setText(getString(isChannel ? R.string.ChannelProfileColorReset : R.string.UserProfileColorReset), false);
@@ -472,7 +477,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                             if (position == giftsHeaderRow) {
                                 headerCell.setText(getString(R.string.UserProfileCollectibleHeader), false);
                             }
-                            headerCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                            ThemeBind.backgroundColor(headerCell, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
                             break;
                         case VIEW_TYPE_GIFT:
                             GiftCell giftCell = (GiftCell) holder.itemView;
@@ -532,7 +537,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                                         resaleGifts = null;
                                     }
                                 } else if (resaleGifts == null || resaleGifts.gift_id != selectedTabGift.id) {
-                                    resaleGifts = new ResaleGiftsFragment.ResaleGiftsList(currentAccount, selectedTabGift.id, first -> update());
+                                    resaleGifts = new ResaleGiftsFragment.ResaleGiftsList(currentAccount, selectedTabGift.id, first -> update()).offchainOnly();
                                     resaleGifts.load();
                                 }
                                 update();
@@ -543,7 +548,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                             tabsView.updateColors();
                             break;
                         case VIEW_TYPE_COLOR_PICKER:
-                            holder.itemView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                            ThemeBind.backgroundColor(holder.itemView, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
                             ((PeerColorGrid) holder.itemView).updateColors();
                             break;
                         case VIEW_TYPE_ICON:
@@ -776,7 +781,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             setWillNotDraw(false);
         }
 
-        public class EmptyView extends LinearLayout {
+        public class EmptyView extends LinearLayout implements Theme.Colorable {
 
             private final BackupImageView imageView;
             private final TextView title;
@@ -786,7 +791,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 super(context);
 
                 setOrientation(LinearLayout.VERTICAL);
-                setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
 
                 imageView = new BackupImageView(getContext());
                 imageView.setImageDrawable(new RLottieDrawable(R.raw.utyan_draw, dp(120), dp(120)));
@@ -816,7 +821,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                                 resaleGifts = null;
                             }
                         } else if (resaleGifts == null || resaleGifts.gift_id != selectedTabGift.id) {
-                            resaleGifts = new ResaleGiftsFragment.ResaleGiftsList(currentAccount, selectedTabGift.id, first -> update());
+                            resaleGifts = new ResaleGiftsFragment.ResaleGiftsList(currentAccount, selectedTabGift.id, first -> update()).offchainOnly();
                             resaleGifts.load();
                         }
                         update();
@@ -919,11 +924,11 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             public SetReplyIconCell(Context context) {
                 super(context);
 
-                setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite, PeerColorActivity.this.getResourceProvider());
 
                 textView = new TextView(context);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-                textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, PeerColorActivity.this.getResourceProvider());
                 if (type == PAGE_NAME) {
                     textView.setText(getString(isChannel ? R.string.ChannelReplyIcon : R.string.UserReplyIcon));
                 } else {
@@ -1473,9 +1478,9 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
     @Override
     public boolean onFragmentCreate() {
-        getNotificationCenter().addObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
-        getNotificationCenter().addObserver(this, NotificationCenter.starUserGiftsLoaded);
-        getNotificationCenter().addObserver(this, NotificationCenter.starGiftsLoaded);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.starGiftsLoaded);
         Bulletin.addDelegate(this, new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
@@ -1605,7 +1610,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             titleView.setText(getString(R.string.ChannelColorTitle2));
             titleView.setEllipsizeByGradient(true);
             titleView.setTextSize(20);
-            titleView.setTextColor(getThemedColor(Theme.key_actionBarDefaultTitle));
+            ThemeBind.textColor(titleView, Theme.key_actionBarDefaultTitle, getResourceProvider());
             titleView.setTypeface(AndroidUtilities.bold());
             actionBarContainer.addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 72, 0, 72, 0));
         }
@@ -1623,7 +1628,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
         backButton = new ImageView(context);
         backButton.setScaleType(ImageView.ScaleType.CENTER);
-        backButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarWhiteSelector), Theme.RIPPLE_MASK_CIRCLE_20DP));
+        ThemeBind.selectorBackground(backButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarWhiteSelector), Theme.RIPPLE_MASK_CIRCLE_20DP), null, ThemeBind.of(Theme.key_actionBarWhiteSelector), getResourceProvider());
         backButton.setImageResource(R.drawable.ic_ab_back);
         backButton.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
         backButton.setOnClickListener(v -> {
@@ -1652,7 +1657,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
         dayNightItem = new ImageView(context);
         dayNightItem.setScaleType(ImageView.ScaleType.CENTER);
-        dayNightItem.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarWhiteSelector), Theme.RIPPLE_MASK_CIRCLE_20DP));
+        ThemeBind.selectorBackground(dayNightItem, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarWhiteSelector), Theme.RIPPLE_MASK_CIRCLE_20DP), null, ThemeBind.of(Theme.key_actionBarWhiteSelector), getResourceProvider());
         dayNightItem.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
         dayNightItem.setOnClickListener(v -> {
             toggleTheme();
@@ -1716,7 +1721,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             })
             .create();
         showDialog(alertDialog);
-        ((TextView) alertDialog.getButton(DialogInterface.BUTTON_NEGATIVE)).setTextColor(getThemedColor(Theme.key_text_RedBold));
+        ThemeBind.textColor((TextView) alertDialog.getButton(DialogInterface.BUTTON_NEGATIVE), Theme.key_text_RedBold, getResourceProvider());
     }
 
     private void buttonClick() {
@@ -2086,7 +2091,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         return ssb;
     }
 
-    public static class ChangeNameColorCell extends View {
+    public static class ChangeNameColorCell extends View implements Theme.Colorable {
         private final int currentAccount;
         private final boolean isChannelOrGroup;
         private final boolean isGroup;
@@ -2115,7 +2120,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             this.resourcesProvider = resourcesProvider;
 
             drawable = context.getResources().getDrawable(R.drawable.menu_edit_appearance).mutate();
-            drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            ThemeBind.drawableColorFilter(this, drawable, Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider, PorterDuff.Mode.SRC_IN);
             CharSequence button = getString(isChannelOrGroup ? (isGroup ? R.string.ChangeGroupAppearance : R.string.ChangeChannelNameColor2) : R.string.ChangeUserNameColor);
             if (isChannelOrGroup && !isGroup && MessagesController.getInstance(currentAccount).getMainSettings().getInt("boostingappearance", 0) < 3) {
                 int minlvl = Integer.MAX_VALUE, maxlvl = 0;
@@ -2153,8 +2158,18 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             updateColors();
         }
 
+        private boolean drawableColorSet;
+        private int drawableColor;
+
+        /** also called on every theme update (Theme.Colorable) */
+        @Override
         public void updateColors() {
-            drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(isChannelOrGroup ? Theme.key_windowBackgroundWhiteGrayIcon : Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            final int iconColor = Theme.getColor(isChannelOrGroup ? Theme.key_windowBackgroundWhiteGrayIcon : Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+            if (!drawableColorSet || drawableColor != iconColor) {
+                drawableColorSet = true;
+                drawableColor = iconColor;
+                drawable.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+            }
             buttonText.setColor(Theme.getColor(isChannelOrGroup ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider));
 
             if (userText != null && userTextBackgroundPaint != null && userTextColorKey != -1) {
@@ -2355,7 +2370,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         }
     }
 
-    public static class PeerColorGrid extends View {
+    public static class PeerColorGrid extends View implements Theme.Colorable {
         private final Theme.ResourcesProvider resourcesProvider;
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         { backgroundPaint.setStyle(Paint.Style.STROKE); }
@@ -2549,6 +2564,8 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             this.lock = lock;
         }
 
+        /** also called on every theme update (Theme.Colorable) */
+        @Override
         public void updateColors() {
             if (buttons == null) return;
             final MessagesController mc = MessagesController.getInstance(currentAccount);
@@ -3005,6 +3022,15 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
+            if (isDefault) {
+                // follow theme switches while showing the default color
+                final int defColor = Theme.getColor(Theme.key_actionBarDefault, resourcesProvider);
+                if (this.color1 != defColor || this.color2 != defColor) {
+                    this.color1 = this.color2 = defColor;
+                    color1Animated.set(defColor, true);
+                    color2Animated.set(defColor, true);
+                }
+            }
             final int color1 = color1Animated.set(this.color1);
             final int color2 = color2Animated.set(this.color2);
             if (backgroundGradient == null || backgroundGradientColor1 != color1 || backgroundGradientColor2 != color2 || backgroundGradientWidth != getWidth() || backgroundGradientHeight != getHeight()) {
@@ -3065,7 +3091,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         }
     }
 
-    public static class ProfilePreview extends FrameLayout {
+    public static class ProfilePreview extends FrameLayout implements Theme.Colorable {
 
         private final Theme.ResourcesProvider resourcesProvider;
         private final int currentAccount;
@@ -3270,9 +3296,70 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 subtitleView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
                 titleView.setTextColor(getThemedColor(Theme.key_actionBarDefaultTitle));
             }
+            statusColorSource = 0;
 
             storyGradient.setColor(peerColor, animated);
             invalidate();
+        }
+
+        // 0: status emoji color last set by setColor, 1: by setEmoji, 2: by setStatusEmoji
+        private int statusColorSource;
+
+        @Override
+        public void updateColors() {
+            try {
+                if (emoji == null || statusEmoji == null || botVerificationEmoji == null || titleView == null || subtitleView == null) {
+                    return;
+                }
+                final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                if (peerColor != null) {
+                    if (peerColor.patternColor != 0) {
+                        emoji.setColor(peerColor.patternColor);
+                    } else {
+                        emoji.setColor(adaptProfileEmojiColor(peerColor.getBgColor1(isDark)));
+                    }
+                    botVerificationEmoji.setColor(ColorUtils.blendARGB(peerColor.getStoryColor1(Theme.isCurrentThemeDark()), 0xFFFFFFFF, 0.25f));
+                    if (statusColorSource == 1) {
+                        statusEmoji.setColor(ColorUtils.blendARGB(peerColor.getColor(1, resourcesProvider), peerColor.hasColor6(isDark) ? peerColor.getColor(4, resourcesProvider) : peerColor.getColor(2, resourcesProvider), .5f));
+                    } else if (statusColorSource == 2) {
+                        statusEmoji.setColor(ColorUtils.blendARGB(peerColor.getColor2(isDark), peerColor.hasColor6(isDark) ? peerColor.getColor5(isDark) : peerColor.getColor3(isDark), .5f));
+                    } else {
+                        statusEmoji.setColor(ColorUtils.blendARGB(peerColor.getStoryColor1(Theme.isCurrentThemeDark()), 0xFFFFFFFF, 0.25f));
+                    }
+                    final int accentColor = ColorUtils.blendARGB(peerColor.getStoryColor1(isDark), peerColor.getStoryColor2(isDark), .5f);
+                    if (!Theme.hasHue(getThemedColor(Theme.key_actionBarDefault))) {
+                        subtitleView.setTextColor(accentColor);
+                    } else {
+                        subtitleView.setTextColor(Theme.changeColorAccent(getThemedColor(Theme.key_actionBarDefault), accentColor, getThemedColor(Theme.key_avatar_subtitleInProfileBlue), isDark, accentColor));
+                    }
+                    titleView.setTextColor(Color.WHITE);
+                } else {
+                    if (AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_actionBarDefault)) > .8f) {
+                        emoji.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+                    } else if (AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_actionBarDefault)) < .2f) {
+                        emoji.setColor(Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultTitle), .5f));
+                    } else {
+                        emoji.setColor(adaptProfileEmojiColor(getThemedColor(Theme.key_actionBarDefault)));
+                    }
+                    statusEmoji.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
+                    botVerificationEmoji.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
+                    subtitleView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
+                    titleView.setTextColor(getThemedColor(Theme.key_actionBarDefaultTitle));
+                }
+                invalidate();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
+        @Override
+        public void addColorKeys(HashSet<Integer> colors) {
+            colors.add(Theme.key_actionBarDefault);
+            colors.add(Theme.key_actionBarDefaultTitle);
+            colors.add(Theme.key_actionBarDefaultSubtitle);
+            colors.add(Theme.key_windowBackgroundWhiteBlueText);
+            colors.add(Theme.key_profile_verifiedBackground);
+            colors.add(Theme.key_avatar_subtitleInProfileBlue);
         }
 
         public void setEmoji(long docId, boolean isCollectible, boolean animated) {
@@ -3300,6 +3387,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             } else {
                 statusEmoji.setColor(Theme.getColor(Theme.key_profile_verifiedBackground, resourcesProvider));
             }
+            statusColorSource = 1;
             isEmojiCollectible = isCollectible;
             if (!animated) {
                 emojiCollectible.force(isEmojiCollectible);
@@ -3316,6 +3404,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             } else {
                 statusEmoji.setColor(Theme.getColor(Theme.key_profile_verifiedBackground, resourcesProvider));
             }
+            statusColorSource = 2;
         }
 
         private final RectF rectF = new RectF();

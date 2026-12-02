@@ -2,6 +2,7 @@ package org.telegram.ui.Components.chat;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -19,6 +20,16 @@ import org.telegram.ui.Components.inset.InAppKeyboardInsetView;
 import org.telegram.ui.Components.inset.WindowInsetsProvider;
 
 public class ChatInputViewsContainer extends FrameLayout {
+    public static final int INPUT_BUBBLE_RADIUS = 8;
+    public static final int INPUT_KEYBOARD_RADIUS = 16;
+
+    public interface IslandDrawer {
+        void draw(Canvas canvas, Rect bounds);
+    }
+
+    public IslandDrawer dictationDrawer;
+    public IslandDrawer aiGlowDrawer;
+    private final Rect inputBounds = new Rect();
     private WindowInsetsProvider windowInsetsProvider;
 
     private final FrameLayout inputIslandBubbleContainer;
@@ -204,6 +215,11 @@ public class ChatInputViewsContainer extends FrameLayout {
             blurredBackgroundDrawable.setAlpha(inputBubbleAlpha);
             blurredBackgroundDrawable.setBounds(0, contentTop, getMeasuredWidth(), Math.max(contentTop, backgroundBottom));
             blurredBackgroundDrawable.draw(canvas);
+            if (dictationDrawer != null || aiGlowDrawer != null) {
+                inputBounds.set(0, contentTop, getWidth(), contentBottom);
+                if (dictationDrawer != null) dictationDrawer.draw(canvas, inputBounds);
+                if (aiGlowDrawer != null) aiGlowDrawer.draw(canvas, inputBounds);
+            }
         }
 
         if (needDrawInAppKeyboard && underKeyboardBackgroundDrawable != null) {
@@ -240,6 +256,20 @@ public class ChatInputViewsContainer extends FrameLayout {
     public void setInputBubbleTranslationY(float translationY) {
         bubbleInputTranslationY = translationY;
         invalidate();
+    }
+
+    private int inputBubbleBaseAlpha = 255;
+    private float inputBubbleExtraAlpha = 1f;
+
+    /** Extra multiplier for the input island (New Voice preview splits it into separate islands). */
+    public void setInputBubbleExtraAlpha(float extraAlpha) {
+        if (inputBubbleExtraAlpha != extraAlpha) {
+            inputBubbleExtraAlpha = extraAlpha;
+            if (blurredBackgroundDrawable != null) {
+                blurredBackgroundDrawable.setAlpha((int) (inputBubbleBaseAlpha * inputBubbleExtraAlpha));
+            }
+            invalidate();
+        }
     }
 
     public void setInputBubbleAlpha(int alpha) {

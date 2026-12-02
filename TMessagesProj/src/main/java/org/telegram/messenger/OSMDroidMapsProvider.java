@@ -142,15 +142,21 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         private ITouchInterceptor dispatchInterceptor;
         private ITouchInterceptor interceptInterceptor;
         private Runnable onLayoutListener;
+        private boolean dispatchingTouch;
 
         private OSMDroidMapView(Context context) {
             mapView = new MapView(context) {
                 @Override
                 public boolean dispatchTouchEvent(MotionEvent ev) {
-                    if (dispatchInterceptor != null) {
-                        return dispatchInterceptor.onInterceptTouchEvent(ev, super::dispatchTouchEvent);
+                    dispatchingTouch = true;
+                    try {
+                        if (dispatchInterceptor != null) {
+                            return dispatchInterceptor.onInterceptTouchEvent(ev, super::dispatchTouchEvent);
+                        }
+                        return super.dispatchTouchEvent(ev);
+                    } finally {
+                        dispatchingTouch = false;
                     }
-                    return super.dispatchTouchEvent(ev);
                 }
 
                 @Override
@@ -201,7 +207,7 @@ public class OSMDroidMapsProvider implements IMapsProvider {
 
         @Override
         public void getMapAsync(Consumer<IMap> callback) {
-            callback.accept(new OSMDroidMapImpl(this.mapView));
+            callback.accept(new OSMDroidMapImpl(this));
         }
 
         @Override
@@ -229,14 +235,16 @@ public class OSMDroidMapsProvider implements IMapsProvider {
     }
 
     public final static class OSMDroidMapImpl implements IMap {
+        private final OSMDroidMapView mapViewWrapper;
         private final MapView mapView;
         private TextView attributionOverlay;
         private MyLocationNewOverlay myLocationOverlay;
         private Consumer<Location> onMyLocationChangeListener;
         private OnMarkerClickListener onMarkerClickListener;
         private OSMDroidUISettings uiSettings;
-        private OSMDroidMapImpl(MapView mapView) {
-            this.mapView = mapView;
+        private OSMDroidMapImpl(OSMDroidMapView mapViewWrapper) {
+            this.mapViewWrapper = mapViewWrapper;
+            this.mapView = mapViewWrapper.mapView;
             attributionOverlay = new TextView(mapView.getContext());
             attributionOverlay.setText(Html.fromHtml("© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"));
             attributionOverlay.setShadowLayer(1, -1, -1, Color.WHITE);
@@ -376,12 +384,17 @@ public class OSMDroidMapsProvider implements IMapsProvider {
             this.mapView.addMapListener(new MapListener() {
                 @Override
                 public boolean onScroll(ScrollEvent event) {
-                    onCameraMoveStartedListener.onCameraMoveStarted(OnCameraMoveStartedListener.REASON_GESTURE);
+                    onCameraMoveStartedListener.onCameraMoveStarted(mapViewWrapper.dispatchingTouch
+                            ? OnCameraMoveStartedListener.REASON_GESTURE
+                            : OnCameraMoveStartedListener.REASON_DEVELOPER_ANIMATION);
                     return false;
                 }
 
                 @Override
                 public boolean onZoom(ZoomEvent event) {
+                    if (mapViewWrapper.dispatchingTouch) {
+                        onCameraMoveStartedListener.onCameraMoveStarted(OnCameraMoveStartedListener.REASON_GESTURE);
+                    }
                     return false;
                 }
             });
@@ -405,6 +418,7 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         @Override
         public void setPadding(int left, int top, int right, int bottom) {
             this.mapView.setPadding(left, top, right, bottom);
+            this.mapView.setMapCenterOffset((left - right) / 2, (top - bottom) / 2);
         }
 
         @Override
@@ -540,8 +554,8 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         }
 
         @Override
-        public void setRotation(int rotation) {
-            this.marker.setRotation(rotation);
+        public void setRotation(float rotation) {
+            this.marker.setRotation(-rotation);
         }
 
         @Override

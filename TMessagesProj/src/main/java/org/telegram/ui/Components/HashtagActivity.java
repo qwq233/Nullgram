@@ -35,6 +35,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Adapters.MessagesSearchAdapter;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.ChatActivityContainer;
@@ -77,8 +78,8 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
     @Override
     public boolean onFragmentCreate() {
         getMessagesController().getStoriesController().attachedSearchLists.add(storiesList);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.storiesListUpdated);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.hashtagSearchUpdated);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.storiesListUpdated);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.hashtagSearchUpdated);
         storiesList.load(true, 18);
         return super.onFragmentCreate();
     }
@@ -130,7 +131,7 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         actionBar.setTitle(query);
-        actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
         actionBar.setItemsColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), false);
         actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarWhiteSelector), false);
         actionBar.setTitleColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
@@ -146,7 +147,7 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
-        frameLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundWhite, getResourceProvider());
 
         contentView = new FrameLayout(context) {
             @Override
@@ -216,10 +217,6 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void onSearchStateChanged(boolean expanded) {}
             @Override
-            protected void drawBackgroundWithBlur(Canvas canvas, float y, Rect rectTmp2, Paint backgroundPaint) {}
-            @Override
-            protected void invalidateBlur() {}
-            @Override
             protected boolean isStoriesView() {
                 return false;
             }
@@ -260,34 +257,34 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
             }
         };
         if (sharedMediaLayout.getSearchOptionsItem() != null) {
-            sharedMediaLayout.getSearchOptionsItem().setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider), PorterDuff.Mode.SRC_IN));
+            ThemeBind.colorFilter(sharedMediaLayout.getSearchOptionsItem(), Theme.key_windowBackgroundWhiteBlackText, resourceProvider, PorterDuff.Mode.SRC_IN);
         }
         sharedMediaLayout.setPinnedToTop(true);
         sharedMediaLayout.photoVideoOptionsItem.setTranslationY(0);
         if (sharedMediaLayout.getSearchOptionsItem() != null) {
             sharedMediaLayout.getSearchOptionsItem().setTranslationY(0);
         }
-        sharedMediaLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         sharedMediaLayout.updateStoriesList(storiesList);
+        ThemeBind.backgroundColor(sharedMediaLayout, Theme.key_windowBackgroundWhite, getResourceProvider());
         sharedMediaLayoutContainer = new FrameLayout(context);
-        sharedMediaLayoutContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(sharedMediaLayoutContainer, Theme.key_windowBackgroundWhite, getResourceProvider());
         sharedMediaLayoutContainer.addView(sharedMediaLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 0, 0, 49));
         storiesTotal = new FrameLayout(context);
-        storiesTotal.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(storiesTotal, Theme.key_windowBackgroundWhite, getResourceProvider());
         storiesTotalTextView = new TextView(context);
         storiesTotalTextView.setTypeface(AndroidUtilities.bold());
         storiesTotalTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        storiesTotalTextView.setTextColor(getThemedColor(Theme.key_chat_searchPanelText));
+        ThemeBind.textColor(storiesTotalTextView, Theme.key_chat_searchPanelText, getResourceProvider());
         storiesTotalTextView.setText(LocaleController.formatPluralString("FoundStories", storiesList.getCount()));
         storiesTotal.addView(storiesTotalTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 18, 0, 18, 0));
         View shadow = new View(context);
-        shadow.setBackgroundColor(Theme.getColor(Theme.key_divider, resourceProvider));
+        ThemeBind.backgroundColor(shadow, Theme.key_divider, resourceProvider);
         storiesTotal.addView(shadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1.0f / AndroidUtilities.density, Gravity.FILL_HORIZONTAL | Gravity.TOP));
         sharedMediaLayoutContainer.addView(storiesTotal, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 49, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
         contentView.addView(sharedMediaLayoutContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         storiesView = new MessagesSearchAdapter.StoriesView(context, resourceProvider);
-        storiesView.setBackground(Theme.createSelectorWithBackgroundDrawable(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)));
+        ThemeBind.selectorBackground(storiesView, Theme.createSelectorWithBackgroundDrawable(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)), ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector), getResourceProvider());
         storiesView.setOnClickListener(v -> {
             transit(!storiesVisible, true);
             storiesView.transition(storiesVisible);

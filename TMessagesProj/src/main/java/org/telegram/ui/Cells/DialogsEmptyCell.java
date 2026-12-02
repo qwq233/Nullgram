@@ -31,6 +31,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BlurredRecyclerView;
 import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.LayoutHelper;
@@ -46,7 +47,8 @@ public class DialogsEmptyCell extends LinearLayout {
     public final static int TYPE_WELCOME_NO_CONTACTS = 0,
         TYPE_WELCOME_WITH_CONTACTS = 1,
         TYPE_FILTER_NO_CHATS_TO_DISPLAY = 2,
-        TYPE_FILTER_ADDING_CHATS = 3;
+        TYPE_FILTER_ADDING_CHATS = 3,
+        TYPE_FILTER_NO_UNREAD_CHATS = 4;
     private final static int TYPE_UNSPECIFIED = -1;
 
     @Retention(RetentionPolicy.SOURCE)
@@ -55,7 +57,8 @@ public class DialogsEmptyCell extends LinearLayout {
             TYPE_WELCOME_NO_CONTACTS,
             TYPE_WELCOME_WITH_CONTACTS,
             TYPE_FILTER_NO_CHATS_TO_DISPLAY,
-            TYPE_FILTER_ADDING_CHATS
+            TYPE_FILTER_ADDING_CHATS,
+            TYPE_FILTER_NO_UNREAD_CHATS
     })
     public @interface EmptyType {}
 
@@ -96,7 +99,7 @@ public class DialogsEmptyCell extends LinearLayout {
         });
 
         titleView = new TextView(context);
-        titleView.setTextColor(Theme.getColor(Theme.key_chats_nameMessage_threeLines));
+        ThemeBind.textColor(titleView, Theme.key_chats_nameMessage_threeLines);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setGravity(Gravity.CENTER);
@@ -105,7 +108,7 @@ public class DialogsEmptyCell extends LinearLayout {
         subtitleView = new TextViewSwitcher(context);
         subtitleView.setFactory(() -> {
             TextView tv = new TextView(context);
-            tv.setTextColor(Theme.getColor(Theme.key_chats_message));
+            ThemeBind.textColor(tv, Theme.key_chats_message);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             tv.setGravity(Gravity.CENTER);
             tv.setLineSpacing(AndroidUtilities.dp(2), 1);
@@ -150,6 +153,12 @@ public class DialogsEmptyCell extends LinearLayout {
                     titleView.setText(LocaleController.getString(R.string.FilterNoChatsToDisplay));
                     help = LocaleController.getString(R.string.FilterNoChatsToDisplayInfo);
                 }
+                break;
+            case TYPE_FILTER_NO_UNREAD_CHATS:
+                imageView.setAutoRepeat(false);
+                icon = R.raw.filter_no_chats;
+                titleView.setText(LocaleController.getString(R.string.FilterNoUnreadChats));
+                help = LocaleController.getString(R.string.FilterNoUnreadChatsInfo);
                 break;
             default:
             case TYPE_FILTER_ADDING_CHATS:
@@ -270,7 +279,7 @@ public class DialogsEmptyCell extends LinearLayout {
 
     public void updateLayout() {
         int offset = 0;
-        if (getParent() instanceof View && (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS)) {
+        if (getParent() instanceof View && (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS || currentType == TYPE_FILTER_NO_UNREAD_CHATS)) {
             View view = (View) getParent();
             int paddingTop = view.getPaddingTop();
             if (paddingTop != 0) {
@@ -304,7 +313,7 @@ public class DialogsEmptyCell extends LinearLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (currentType == TYPE_WELCOME_NO_CONTACTS || currentType == TYPE_WELCOME_WITH_CONTACTS) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measureUtyanHeight(heightMeasureSpec), MeasureSpec.EXACTLY));
-        } else if (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS) {
+        } else if (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS || currentType == TYPE_FILTER_NO_UNREAD_CHATS) {
             int totalHeight;
             if (getParent() instanceof View) {
                 View view = (View) getParent();

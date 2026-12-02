@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -7,6 +9,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -46,18 +49,19 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.Components.HintView;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.HideViewAfterAnimation;
-import org.telegram.ui.Components.HintView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SharedMediaLayout;
@@ -153,7 +157,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
 
         selectOutlinePaint.setStyle(Paint.Style.STROKE);
         selectOutlinePaint.setStrokeCap(Paint.Cap.ROUND);
-        selectOutlinePaint.setStrokeWidth(AndroidUtilities.dp(2));
+        selectOutlinePaint.setStrokeWidth(dp(2));
     }
 
     @Override
@@ -206,9 +210,9 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                                             int oldAlpha = activeTextPaint.getAlpha();
                                             activeTextPaint.setAlpha((int) (oldAlpha * textAlpha));
                                             canvas.save();
-                                            float scale = Math.min(2, Math.min(bounds.height(), bounds.width()) / AndroidUtilities.dp(44));
+                                            float scale = Math.min(2, Math.min(bounds.height(), bounds.width()) / dp(44));
                                             canvas.scale(scale, scale, bounds.centerX(), bounds.centerY());
-                                            canvas.drawText(Integer.toString(1 + storiesPlaceDay), bounds.centerX(), bounds.centerY() + AndroidUtilities.dp(5), activeTextPaint);
+                                            canvas.drawText(Integer.toString(1 + storiesPlaceDay), bounds.centerX(), bounds.centerY() + dp(5), activeTextPaint);
                                             canvas.restore();
                                             activeTextPaint.setAlpha(oldAlpha);
                                         }
@@ -217,7 +221,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                                 holder.drawAbove = storiesPlaceDrawAbove;
                                 holder.view = monthView;
                                 holder.clipParent = fragmentView;
-                                holder.clipTop = AndroidUtilities.dp(36);
+                                holder.clipTop = dp(36);
                                 holder.clipBottom = fragmentView.getBottom();
                                 holder.avatarImage = null;
                                 return true;
@@ -245,7 +249,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
         }
 
         if (storiesList != null) {
-            NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.storiesListUpdated);
+            NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.storiesListUpdated);
         }
 
         return super.onFragmentCreate();
@@ -286,10 +290,12 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                 }
             }
         };
-        createActionBar(context);
-        contentView.addView(actionBar);
         actionBar.setTitle(LocaleController.getString(R.string.Calendar));
         actionBar.setCastShadows(false);
+        ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
+        ThemeBind.actionBarTitleColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+        ThemeBind.actionBarItemsColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), false);
+        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_listSelector, getResourceProvider(), false);
 
         listView = new RecyclerListView(context) {
             @Override
@@ -442,22 +448,18 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
 
             selectDaysButton.setBackground(Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_fieldOverlayText), (int) (0.2f * 255)), 2));
             removeDaysButton.setBackground(Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_text_RedBold), (int) (0.2f * 255)), 2));
-            selectDaysButton.setTextColor(Theme.getColor(Theme.key_chat_fieldOverlayText));
-            removeDaysButton.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+            ThemeBind.textColor(selectDaysButton, Theme.key_chat_fieldOverlayText);
+            ThemeBind.textColor(removeDaysButton, Theme.key_text_RedBold);
         }
 
         return fragmentView;
     }
 
     private void updateColors() {
-        actionBar.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         activeTextPaint.setColor(Color.WHITE);
         textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         textPaint2.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        actionBar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         backDrawable.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        actionBar.setItemsColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), false);
-        actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_listSelector), false);
     }
 
     private void loadNext() {
@@ -790,11 +792,11 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                     }
                 });
             }
-            titleView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2));
+            ThemeBind.selectorBackground(titleView, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2), null, ThemeBind.of(Theme.key_listSelector));
             titleView.setTextSize(15);
             titleView.setTypeface(AndroidUtilities.bold());
             titleView.setGravity(Gravity.CENTER);
-            titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            ThemeBind.textColor(titleView, Theme.key_windowBackgroundWhiteBlackText);
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, 0, 0, 12, 0, 4));
 
             gestureDetector = new GestureDetectorCompat(context, new GestureDetector.SimpleOnGestureListener() {
@@ -878,11 +880,11 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                     int currentColumn = startDayOfWeek;
 
                     float xStep = getMeasuredWidth() / 7f;
-                    float yStep = AndroidUtilities.dp(44 + 8);
-                    int hrad = AndroidUtilities.dp(44) / 2;
+                    float yStep = dp(44 + 8);
+                    int hrad = dp(44) / 2;
                     for (int i = 0; i < daysInMonth; i++) {
                         float cx = xStep * currentColumn + xStep / 2f;
-                        float cy = yStep * currentCell + yStep / 2f + AndroidUtilities.dp(44);
+                        float cy = yStep * currentCell + yStep / 2f + dp(44);
 
                         if (pressedX >= cx - hrad && pressedX <= cx + hrad && pressedY >= cy - hrad && pressedY <= cy + hrad) {
                             PeriodDay day = messagesByDays.get(i, null);
@@ -924,7 +926,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                         ChatActivity chatActivity = new ChatActivity(bundle);
 
                         ActionBarPopupWindow.ActionBarPopupWindowLayout previewMenu = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getParentActivity(), R.drawable.popup_fixed_alert, getResourceProvider());
-                        previewMenu.setBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));
+                        ThemeBind.backgroundColor(previewMenu, Theme.key_actionBarDefaultSubmenuBackground, CalendarActivity.this.getResourceProvider());
 
                         ActionBarMenuSubItem cellJump = new ActionBarMenuSubItem(getParentActivity(), true, false);
                         cellJump.setTextAndIcon(LocaleController.getString(R.string.JumpToDate), R.drawable.msg_message);
@@ -1173,7 +1175,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                                 }
                             }
                         }
-                        receiver.setRoundRadius(AndroidUtilities.dp(22));
+                        receiver.setRoundRadius(dp(22));
                         imagesByDays.put(key, receiver);
                     }
                 }
@@ -1197,7 +1199,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(cellCount * (44 + 8) + 44), MeasureSpec.EXACTLY));
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(cellCount * (44 + 8) + 44), MeasureSpec.EXACTLY));
         }
 
         @Override
@@ -1207,30 +1209,30 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
             int currentCell = 0;
             int currentColumn = startDayOfWeek;
             float xStep = getMeasuredWidth() / 7f;
-            float yStep = AndroidUtilities.dp(44 + 8);
+            float yStep = dp(44 + 8);
 
-            int selSize = AndroidUtilities.dp(44);
+            int selSize = dp(44);
             for (int row = 0; row < Math.ceil((startDayOfWeek + daysInMonth) / 7f); row++) {
-                float cy = yStep * row + yStep / 2f + AndroidUtilities.dp(44);
+                float cy = yStep * row + yStep / 2f + dp(44);
                 RowAnimationValue v = rowSelectionPos.get(row);
                 if (v != null) {
                     selectPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
                     selectPaint.setAlpha((int) (v.alpha * (255 * 0.16f)));
                     AndroidUtilities.rectTmp.set(v.startX - selSize / 2f, cy - selSize / 2f, v.endX + selSize / 2f, cy + selSize / 2f);
-                    int dp = AndroidUtilities.dp(32);
+                    int dp = dp(32);
                     canvas.drawRoundRect(AndroidUtilities.rectTmp, dp, dp, selectPaint);
                 }
             }
             for (int i = 0; i < daysInMonth; i++) {
                 float cx = xStep * currentColumn + xStep / 2f;
-                float cy = yStep * currentCell + yStep / 2f + AndroidUtilities.dp(44);
+                float cy = yStep * currentCell + yStep / 2f + dp(44);
                 int nowTime = (int) (System.currentTimeMillis() / 1000L);
 
                 PeriodDay day = messagesByDays != null ? messagesByDays.get(i, null) : null;
                 if (nowTime < startMonthTime + (i + 1) * 86400 || (minDate > 0 && minDate > startMonthTime + (i + 2) * 86400)) {
                     int oldAlpha = textPaint.getAlpha();
                     textPaint.setAlpha((int) (oldAlpha * 0.3f));
-                    canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), textPaint);
+                    canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), textPaint);
                     textPaint.setAlpha(oldAlpha);
                 } else if (day != null && day.hasImage) {
                     float alpha = 1f;
@@ -1261,23 +1263,23 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                             float s = 0.8f + 0.2f * alpha;
                             canvas.scale(s, s, cx, cy);
                         }
-                        int pad = (int) (AndroidUtilities.dp(7f) * day.selectProgress);
+                        int pad = (int) (dp(7f) * day.selectProgress);
                         if (day.selectStartEndProgress >= 0.01f) {
                             selectPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                             selectPaint.setAlpha((int) (day.selectStartEndProgress * 0xFF));
-                            canvas.drawCircle(cx, cy, AndroidUtilities.dp(44) / 2f, selectPaint);
+                            canvas.drawCircle(cx, cy, dp(44) / 2f, selectPaint);
 
                             selectOutlinePaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
-                            AndroidUtilities.rectTmp.set(cx - AndroidUtilities.dp(44) / 2f, cy - AndroidUtilities.dp(44) / 2f, cx + AndroidUtilities.dp(44) / 2f, cy + AndroidUtilities.dp(44) / 2f);
+                            AndroidUtilities.rectTmp.set(cx - dp(44) / 2f, cy - dp(44) / 2f, cx + dp(44) / 2f, cy + dp(44) / 2f);
                             canvas.drawArc(AndroidUtilities.rectTmp, -90, day.selectStartEndProgress * 360, false, selectOutlinePaint);
                         }
 
                         imagesByDays.get(i).setAlpha(day.enterAlpha);
-                        imagesByDays.get(i).setImageCoords(cx - (AndroidUtilities.dp(44) - pad) / 2f, cy - (AndroidUtilities.dp(44) - pad) / 2f, AndroidUtilities.dp(44) - pad, AndroidUtilities.dp(44) - pad);
+                        imagesByDays.get(i).setImageCoords(cx - (dp(44) - pad) / 2f, cy - (dp(44) - pad) / 2f, dp(44) - pad, dp(44) - pad);
                         imagesByDays.get(i).draw(canvas);
 
                         if (messagesByDays.get(i) != null && messagesByDays.get(i).messageObject != null && messagesByDays.get(i).messageObject.hasMediaSpoilers()) {
-                            float rad = (AndroidUtilities.dp(44) - pad) / 2f;
+                            float rad = (dp(44) - pad) / 2f;
                             path.rewind();
                             path.addCircle(cx, cy, rad, Path.Direction.CW);
 
@@ -1295,7 +1297,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                         }
 
                         blackoutPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, (int) (day.enterAlpha * 80)));
-                        canvas.drawCircle(cx, cy, (AndroidUtilities.dp(44) - pad) / 2f, blackoutPaint);
+                        canvas.drawCircle(cx, cy, (dp(44) - pad) / 2f, blackoutPaint);
                         day.wasDrawn = true;
                         if (alpha != 1f) {
                             canvas.restore();
@@ -1304,47 +1306,47 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                     if (alpha != 1f) {
                         int oldAlpha = textPaint.getAlpha();
                         textPaint.setAlpha((int) (oldAlpha * (1f - alpha)));
-                        canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), textPaint);
+                        canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), textPaint);
                         textPaint.setAlpha(oldAlpha);
 
                         oldAlpha = textPaint.getAlpha();
                         activeTextPaint.setAlpha((int) (oldAlpha * alpha));
-                        canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), activeTextPaint);
+                        canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), activeTextPaint);
                         activeTextPaint.setAlpha(oldAlpha);
                     } else {
-                        canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), activeTextPaint);
+                        canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), activeTextPaint);
                     }
                 } else {
                     if (day != null && day.selectStartEndProgress >= 0.01f) {
                         selectPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                         selectPaint.setAlpha((int) (day.selectStartEndProgress * 0xFF));
-                        canvas.drawCircle(cx, cy, AndroidUtilities.dp(44) / 2f, selectPaint);
+                        canvas.drawCircle(cx, cy, dp(44) / 2f, selectPaint);
 
                         selectOutlinePaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
-                        AndroidUtilities.rectTmp.set(cx - AndroidUtilities.dp(44) / 2f, cy - AndroidUtilities.dp(44) / 2f, cx + AndroidUtilities.dp(44) / 2f, cy + AndroidUtilities.dp(44) / 2f);
+                        AndroidUtilities.rectTmp.set(cx - dp(44) / 2f, cy - dp(44) / 2f, cx + dp(44) / 2f, cy + dp(44) / 2f);
                         canvas.drawArc(AndroidUtilities.rectTmp, -90, day.selectStartEndProgress * 360, false, selectOutlinePaint);
 
-                        int pad = (int) (AndroidUtilities.dp(7f) * day.selectStartEndProgress);
+                        int pad = (int) (dp(7f) * day.selectStartEndProgress);
                         selectPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
                         selectPaint.setAlpha((int) (day.selectStartEndProgress * 0xFF));
-                        canvas.drawCircle(cx, cy, (AndroidUtilities.dp(44) - pad) / 2f, selectPaint);
+                        canvas.drawCircle(cx, cy, (dp(44) - pad) / 2f, selectPaint);
 
                         float alpha = day.selectStartEndProgress;
                         if (alpha != 1f) {
                             int oldAlpha = textPaint.getAlpha();
                             textPaint.setAlpha((int) (oldAlpha * (1f - alpha)));
-                            canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), textPaint);
+                            canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), textPaint);
                             textPaint.setAlpha(oldAlpha);
 
                             oldAlpha = textPaint.getAlpha();
                             activeTextPaint.setAlpha((int) (oldAlpha * alpha));
-                            canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), activeTextPaint);
+                            canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), activeTextPaint);
                             activeTextPaint.setAlpha(oldAlpha);
                         } else {
-                            canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), activeTextPaint);
+                            canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), activeTextPaint);
                         }
                     } else {
-                        canvas.drawText(Integer.toString(i + 1), cx, cy + AndroidUtilities.dp(5), textPaint);
+                        canvas.drawText(Integer.toString(i + 1), cx, cy + dp(5), textPaint);
                     }
                 }
 
@@ -1424,25 +1426,25 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
             if (daysSelected > 0 || inSelectionMode) {
                 if (removeDaysButton.getVisibility() == View.GONE) {
                     removeDaysButton.setAlpha(0f);
-                    removeDaysButton.setTranslationY(-AndroidUtilities.dp(20));
+                    removeDaysButton.setTranslationY(-dp(20));
                 }
                 removeDaysButton.setVisibility(View.VISIBLE);
                 selectDaysButton.animate().setListener(null).cancel();
                 removeDaysButton.animate().setListener(null).cancel();
-                selectDaysButton.animate().alpha(0f).translationY(AndroidUtilities.dp(20)).setDuration(150).setListener(new HideViewAfterAnimation(selectDaysButton)).start();
+                selectDaysButton.animate().alpha(0f).translationY(dp(20)).setDuration(150).setListener(new HideViewAfterAnimation(selectDaysButton)).start();
                 removeDaysButton.animate().alpha(daysSelected == 0 ? 0.5f : 1f).translationY(0).start();
                 selectDaysButton.setEnabled(false);
                 removeDaysButton.setEnabled(true);
             } else {
                 if (selectDaysButton.getVisibility() == View.GONE) {
                     selectDaysButton.setAlpha(0f);
-                    selectDaysButton.setTranslationY(AndroidUtilities.dp(20));
+                    selectDaysButton.setTranslationY(dp(20));
                 }
                 selectDaysButton.setVisibility(View.VISIBLE);
                 selectDaysButton.animate().setListener(null).cancel();
                 removeDaysButton.animate().setListener(null).cancel();
                 selectDaysButton.animate().alpha(1f).translationY(0).start();
-                removeDaysButton.animate().alpha(0f).translationY(-AndroidUtilities.dp(20)).setDuration(150).setListener(new HideViewAfterAnimation(removeDaysButton)).start();
+                removeDaysButton.animate().alpha(0f).translationY(-dp(20)).setDuration(150).setListener(new HideViewAfterAnimation(removeDaysButton)).start();
                 selectDaysButton.setEnabled(true);
                 removeDaysButton.setEnabled(false);
             }
@@ -1486,8 +1488,8 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
         ThemeDescription.ThemeDescriptionDelegate descriptionDelegate = new ThemeDescription.ThemeDescriptionDelegate() {
             @Override
             public void didSetColor() {
-                updateColors();
-            }
+            descriptionDelegateThemeColors();
+        }
         };
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
         new ThemeDescription(null, 0, null, null, null, descriptionDelegate, Theme.key_windowBackgroundWhite);
@@ -1666,5 +1668,28 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
     public boolean isLightStatusBar() {
         int color = Theme.getColor(Theme.key_windowBackgroundWhite, null, true);
         return ColorUtils.calculateLuminance(color) > 0.7f;
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        descriptionDelegateThemeColors();
+    }
+
+    private int themedColor1, themedColor2, themedColor3;
+
+    private void descriptionDelegateThemeColors() {
+        if (actionBar == null || backDrawable == null || textPaint == null || textPaint2 == null || activeTextPaint == null) {
+            return;
+        }
+        // every theme frame: the action bar setters allocate (selectors, filters), so only when a color changed
+        final int c1 = Theme.getColor(Theme.key_windowBackgroundWhite), c2 = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), c3 = Theme.getColor(Theme.key_listSelector);
+        if (c1 == themedColor1 && c2 == themedColor2 && c3 == themedColor3) {
+            return;
+        }
+        themedColor1 = c1;
+        themedColor2 = c2;
+        themedColor3 = c3;
+        updateColors();
     }
 }

@@ -11,12 +11,15 @@ import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.os.Build;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.utils.RenderNodeEffects;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
+import org.telegram.utils.glass.positions.GlassPositionsArray;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +45,7 @@ public class DownscaleScrollableNoiseSuppressor {
         }
     }
 
+    public static final int DRAW_GLASS = -2;
     public static final int DRAW_FROSTED_GLASS = -3;
     public static final int DRAW_FROSTED_GLASS_NO_SATURATION = -4;
 
@@ -55,19 +59,24 @@ public class DownscaleScrollableNoiseSuppressor {
             return;
         }
 
-        if (index == DRAW_FROSTED_GLASS_NO_SATURATION) {
+        if (index == DRAW_GLASS) {
+            canvas.drawRenderNode(resultRenderNodes[1]);
+        } else if (index == DRAW_FROSTED_GLASS_NO_SATURATION) {
             canvas.drawRenderNode(resultRenderNodes[0]);
         } else if (index == DRAW_FROSTED_GLASS) {
             canvas.drawRenderNode(resultRenderNodes[1]);
         }
     }
 
+    public boolean hasLostDisplayLists;
     public void drawInline(Canvas canvas, int index) {
         final int a;
         if (simpleMode) {
             a = 0;
+        } else if (index == DRAW_GLASS) {
+            a = 1;
         } else if (index == DRAW_FROSTED_GLASS_NO_SATURATION) {
-            a = 0;
+            a = 3;
         } else if (index == DRAW_FROSTED_GLASS) {
             a = 1;
         } else {
@@ -83,9 +92,19 @@ public class DownscaleScrollableNoiseSuppressor {
             canvas.save();
             canvas.translate(sourcePart.position.left, sourcePart.position.top);
             final RenderNode rn = getRenderNode(a, b);
+
+            if (!rn.hasDisplayList()) {
+                hasLostDisplayLists = true;
+            }
+
             canvas.drawRenderNode(rn);
             canvas.restore();
         }
+    }
+
+    /** How many pixels of the screen are in a pixel of what {@link #drawInline} draws; on the grid of the screen, positions are on a 16 px one. */
+    public int getDownsample(int index) {
+        return 1;
     }
 
     public class DownscaledRenderNode {
@@ -277,6 +296,7 @@ public class DownscaleScrollableNoiseSuppressor {
 
 
     /**
+     * Glass Mode: [0] - weak blur, saturation up.      [1] - strong blur, saturation up
      * Blur Mode:  [0] - strong blur, no color matrix.  [1] - strong blur, saturation up
      * */
     private final RenderNode[] resultRenderNodes;
@@ -337,8 +357,7 @@ public class DownscaleScrollableNoiseSuppressor {
 
     private RenderNode getRenderNode(int a, int b) {
         final SourcePart sourcePart = rectRenderNodes.get(b);
-        return sourcePart.renderNodesForBlur.renderNodeRestored[
-            Math.min(a, sourcePart.renderNodesForBlur.renderNodeRestored.length - 1)];
+        return sourcePart.renderNodesForBlur.renderNodeRestored[Math.min(a, sourcePart.renderNodesForBlur.renderNodeRestored.length - 1)];
     }
 
     private final RectF tmpRectF = new RectF();
@@ -424,6 +443,18 @@ public class DownscaleScrollableNoiseSuppressor {
 
     public int getRenderNodesCount() {
         return rectRenderNodesCount;
+    }
+
+    public void setupRenderNodes(GlassPositionsArray positions) {
+        rectRenderNodesCount = positions.size();
+
+        while (rectRenderNodesCount > rectRenderNodes.size()) {
+            rectRenderNodes.add(new SourcePart());
+        }
+
+        for (int a = 0; a < rectRenderNodesCount; a++) {
+            rectRenderNodes.get(a).setPosition(positions.get(a));
+        }
     }
 
     public void setupRenderNodes(List<RectF> positions, int count) {

@@ -99,8 +99,10 @@ set_target_properties(tde2e PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}
 add_library(tdutils STATIC IMPORTED)
 set_target_properties(tdutils PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtdutils.a)
 
-add_library(prisma STATIC IMPORTED)
-set_target_properties(prisma PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libprisma.a)
+add_subdirectory(
+        prisma
+        ${CMAKE_CURRENT_BINARY_DIR}/prisma
+        EXCLUDE_FROM_ALL)
 
 add_library(rust STATIC IMPORTED)
 set_target_properties(rust PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/integrity/${ANDROID_ABI}/librust.a.22)
@@ -139,6 +141,16 @@ target_include_directories(tgnet PUBLIC
         openssl/include)
 target_link_libraries(tgnet
         crypto rust)
+
+# tinylid (prebuilt Rust static library, prebuild/build_tinylid.sh)
+add_library(tinylid STATIC IMPORTED)
+set_target_properties(tinylid PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtinylid.a)
+
+# tinyasr (prebuilt Rust static library, prebuild/build_tinyasr.sh)
+add_library(tinyasr STATIC IMPORTED)
+set_target_properties(tinyasr PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtinyasr.a)
 
 # tlottie (prebuilt Rust static library)
 set(TLOTTIE_SOURCE_ARCHIVE "${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtlottie.a")
@@ -215,15 +227,28 @@ add_library(${NATIVE_LIB} SHARED
         tests.cpp
 )
 
+# HTML widgets are libtwidget.so, apart from the client library: the isolated engine process loads only it
+# (WidgetEngineService), the client never does. What the client needs of the same code (the gesture policy, the CPU
+# filter pass; no widget code reaches either) is compiled into the client library (twidget_client_sources).
+include(twidget/twidget.cmake)
+add_library(twidget SHARED twidget/twidget-onload.cpp twidget/twidget-seccomp.cpp)
+twidget_target_sources(twidget)
+twidget_client_sources(${NATIVE_LIB})
+target_link_options(twidget PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_options(twidget PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/twidget/exports.map")
+
+# [DICTATION] tinylid: spoken language identification (Rust, C API) — JNI bridge; the library is prebuilt (tinylid below)
+target_sources(${NATIVE_LIB} PRIVATE tinylid_jni.c)
+# [DICTATION] tinyasr: speech recognition for en / ru / uk (Rust, C API) — JNI bridge; the library is prebuilt (tinyasr below)
+target_sources(${NATIVE_LIB} PRIVATE tinyasr_jni.c)
+
 # Compile JNI directly into the shared library so archive extraction cannot drop its exports.
 set(PRISMA_BRIDGE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaEngine.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaJni.cpp")
 target_sources(${NATIVE_LIB} PRIVATE ${PRISMA_BRIDGE_SOURCES})
 target_include_directories(${NATIVE_LIB} PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge"
-        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/boost-regex/include"
-        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libprisma/libprisma")
+        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge")
 set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
         COMPILE_OPTIONS -fexceptions -frtti)
 set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
@@ -265,6 +290,8 @@ target_include_directories(${NATIVE_LIB} PUBLIC
         exoplayer/include
         intro
         tlottie/include
+        tinylid/include
+        prebuild/include/tinyasr
         tgcalls/
         webrtc/
         td/tde2e
@@ -283,6 +310,8 @@ target_link_libraries(${NATIVE_LIB}
         tgnet
         prisma
         tlottie
+        tinylid
+        tinyasr
         wallet_engine_jni
         wallet_engine_cpp
         sqlite

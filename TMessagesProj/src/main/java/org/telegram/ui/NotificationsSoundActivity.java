@@ -44,6 +44,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -72,6 +73,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.CreationTextCell;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.ShadowSectionCell;
@@ -97,10 +99,11 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
     ArrayList<Tone> systemTones = new ArrayList<>();
     ArrayList<Tone> uploadingTones = new ArrayList<>();
 
-    NumberTextView selectedTonesCountTextView;
     RecyclerListView listView;
     Adapter adapter;
     Theme.ResourcesProvider resourcesProvider;
+
+    private NumberTextView selectedTonesCountTextView;
 
     int rowCount;
     int serverTonesHeaderRow;
@@ -200,6 +203,55 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
         return resourcesProvider;
     }
 
+    private int creationCellsBackgroundColor, creationCellsIconColor;
+
+    private static void recolorCreationCell(View view, int backgroundColor, int iconColor) {
+        if (!(view instanceof CreationTextCell)) {
+            return;
+        }
+        final CreationTextCell cell = (CreationTextCell) view;
+        for (int i = 0; i < cell.getChildCount(); ++i) {
+            final View child = cell.getChildAt(i);
+            if (child instanceof ImageView && ((ImageView) child).getDrawable() instanceof CombinedDrawable) {
+                final CombinedDrawable combinedDrawable = (CombinedDrawable) ((ImageView) child).getDrawable();
+                if (combinedDrawable.getBackground() != null) {
+                    combinedDrawable.getBackground().setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
+                }
+                if (combinedDrawable.getIcon() != null) {
+                    combinedDrawable.getIcon().setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY));
+                }
+                child.invalidate();
+            }
+        }
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        try {
+            // CreationTextCell icons: recolor only when the colors changed (no per-frame allocation)
+            final int backgroundColor = Theme.getColor(Theme.key_switchTrackChecked, resourcesProvider);
+            final int iconColor = Theme.getColor(Theme.key_checkboxCheck, resourcesProvider);
+            if (listView != null && (backgroundColor != creationCellsBackgroundColor || iconColor != creationCellsIconColor)) {
+                creationCellsBackgroundColor = backgroundColor;
+                creationCellsIconColor = iconColor;
+                for (int i = 0; i < listView.getChildCount(); ++i) {
+                    recolorCreationCell(listView.getChildAt(i), backgroundColor, iconColor);
+                }
+                for (int i = 0; i < listView.getCachedChildCount(); ++i) {
+                    recolorCreationCell(listView.getCachedChildAt(i), backgroundColor, iconColor);
+                }
+                for (int i = 0; i < listView.getHiddenChildCount(); ++i) {
+                    recolorCreationCell(listView.getHiddenChildAt(i), backgroundColor, iconColor);
+                }
+                for (int i = 0; i < listView.getAttachedScrapChildCount(); ++i) {
+                    recolorCreationCell(listView.getAttachedScrapChildAt(i), backgroundColor, iconColor);
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     @Override
     public View createView(final Context context) {
         actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_avatar_actionBarSelectorBlue, resourcesProvider), false);
@@ -229,7 +281,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
                     AlertDialog dialog = builder.show();
                     TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
                     if (button != null) {
-                        button.setTextColor(Theme.getColor(Theme.key_text_RedBold, resourcesProvider));
+                        ThemeBind.textColor(button, Theme.key_text_RedBold, resourcesProvider);
                     }
                 } else if (id == shareId) {
                     if (selectedTones.size() == 1) {
@@ -347,8 +399,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
         }
 
         final ActionBarMenu actionMode = actionBar.createActionMode();
-
-        selectedTonesCountTextView = new NumberTextView(actionMode.getContext());
+        selectedTonesCountTextView = new NumberTextView(context);
         selectedTonesCountTextView.setTextSize(18);
         selectedTonesCountTextView.setTypeface(AndroidUtilities.bold());
         selectedTonesCountTextView.setTextColor(Theme.getColor(Theme.key_actionBarActionModeDefaultIcon, resourcesProvider));
@@ -360,7 +411,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
-        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, resourcesProvider);
 
         listView = new RecyclerListView(context);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -654,18 +705,18 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
             switch (viewType) {
                 case 0:
                     view = new ToneCell(context, resourcesProvider);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, resourcesProvider);
                     break;
                 default:
                 case 1:
                     view = new HeaderCell(context, resourcesProvider);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, resourcesProvider);
                     break;
                 case 2:
                     CreationTextCell creationTextCell = new CreationTextCell(context, 70, resourcesProvider);
                     creationTextCell.startPadding = 61;
                     view = creationTextCell;
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, resourcesProvider);
                     break;
                 case 3:
                     view = new ShadowSectionCell(context, resourcesProvider);
@@ -711,8 +762,8 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
                     CreationTextCell textCell = (CreationTextCell) holder.itemView;
                     Drawable drawable1 = textCell.getContext().getResources().getDrawable(R.drawable.poll_add_circle);
                     Drawable drawable2 = textCell.getContext().getResources().getDrawable(R.drawable.poll_add_plus);
-                    drawable1.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_switchTrackChecked, resourcesProvider), PorterDuff.Mode.MULTIPLY));
-                    drawable2.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_checkboxCheck, resourcesProvider), PorterDuff.Mode.MULTIPLY));
+                    ThemeBind.drawableColorFilter(textCell, drawable1, Theme.key_switchTrackChecked, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+                    ThemeBind.drawableColorFilter(textCell, drawable2, Theme.key_checkboxCheck, resourcesProvider, PorterDuff.Mode.MULTIPLY);
                     CombinedDrawable combinedDrawable = new CombinedDrawable(drawable1, drawable2);
                     textCell.setTextAndIcon(LocaleController.getString(R.string.UploadSound), combinedDrawable, false);
                     break;
@@ -759,7 +810,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
 
             radioButton = new RadioButton(context);
             radioButton.setSize(AndroidUtilities.dp(20));
-            radioButton.setColor(Theme.getColor(Theme.key_radioBackground, resourcesProvider), Theme.getColor(Theme.key_radioBackgroundChecked, resourcesProvider));
+            ThemeBind.radioColors(radioButton, Theme.key_radioBackground, Theme.key_radioBackgroundChecked, resourcesProvider);
             addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, (LocaleController.isRTL ? 0 : 20), 0, (LocaleController.isRTL ? 20 : 0), 0));
 
 
@@ -771,7 +822,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
             checkBox.setChecked(true, false);
 
             textView = new TextView(context);
-            textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setLines(1);
             textView.setMaxLines(1);
@@ -806,7 +857,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
     @Override
     public void onResume() {
         super.onResume();
-        getNotificationCenter().addObserver(this, NotificationCenter.onUserRingtonesUpdated);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.onUserRingtonesUpdated);
     }
 
     @Override
@@ -1050,6 +1101,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
     public boolean isSupportEdgeToEdge() {
         return true;
     }
+
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
         listView.setClipToPadding(false);

@@ -193,10 +193,10 @@ public class ContactsActivity extends BaseFragment implements NotificationCenter
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.contactsDidLoad);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.updateInterfaces);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.encryptedChatCreated);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.closeChats);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.contactsDidLoad);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.updateInterfaces);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.encryptedChatCreated);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.closeChats);
         checkPermission = UserConfig.getInstance(currentAccount).syncContacts;
         if (arguments != null) {
             onlyUsers = arguments.getBoolean("onlyUsers", false);
@@ -295,6 +295,7 @@ public class ContactsActivity extends BaseFragment implements NotificationCenter
                     SharedConfig.toggleSortContactsByName();
                     sortByName = SharedConfig.sortContactsByName;
                     listViewAdapter.setSortType(sortByName ? 1 : 2, false);
+                    listView.scrollToPosition(0);
                     sortItem.setIcon(sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
                 }
             }
@@ -316,6 +317,7 @@ public class ContactsActivity extends BaseFragment implements NotificationCenter
             @Override
             public void onSearchCollapse() {
                 searchListViewAdapter.searchDialogs(null);
+                searchQuery = null;
                 searching = false;
                 searchWas = false;
                 listView.setAdapter(listViewAdapter);
@@ -355,9 +357,13 @@ public class ContactsActivity extends BaseFragment implements NotificationCenter
                     emptyView.showProgress(true, true);
                     searchListViewAdapter.searchDialogs(text);
                 } else {
+                    searchWas = false;
+                    searchListViewAdapter.searchDialogs(null);
                     if (listView != null) {
                         listView.setAdapter(listViewAdapter);
                         listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_STICKY_HEADERS);
+                        listView.setFastScrollVisible(true);
+                        listView.setVerticalScrollBarEnabled(false);
                     }
                 }
             }

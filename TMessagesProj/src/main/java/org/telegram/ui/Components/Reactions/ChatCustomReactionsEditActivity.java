@@ -34,6 +34,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
@@ -55,6 +56,9 @@ import android.widget.ScrollView;
 import androidx.annotation.NonNull;
 import androidx.core.math.MathUtils;
 
+import me.vkryl.android.animator.BoolAnimator;
+import me.vkryl.android.animator.FactorAnimator;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
@@ -71,6 +75,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.SlideIntChooseView;
 import org.telegram.ui.Cells.TextCheckCell;
@@ -99,8 +104,6 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     private FrameLayout bottomDialogLayout;
     private BackSpaceButtonView backSpaceButtonView;
     private TextCheckCell enableReactionsCell;
-    private LinearLayout switchLayout;
-    private LinearLayout contentLayout;
     private CustomReactionEditText editText;
     private SlideIntChooseView slideView;
     private TextCheckCell paidCheckCell;
@@ -109,15 +112,20 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     private ImageView actionButtonContainerGradient;
     private int keyboardHeight;
     private ScrollView scrollView;
+    private LinearLayout switchLayout;
 
     private final HashMap<Long, AnimatedEmojiSpan> selectedEmojisMap = new LinkedHashMap<>();
     private final List<Long> selectedEmojisIds = new ArrayList<>();
     private final HashMap<Long, AnimatedEmojiSpan> initialSelectedEmojis = new LinkedHashMap<>();
     private final List<TLRPC.TL_availableReaction> allAvailableReactions = new ArrayList<>();
     private boolean initialPaid;
+    private int initialSelectedType;
+    private boolean discardChanges;
 
     private final int maxReactionsCount = getMessagesController().boostsChannelLevelMax;
     private boolean emojiKeyboardVisible = false;
+    private boolean allowShowEmojiKeyboard;
+    private BoolAnimator emojiKeyboardAnimator;
     private final TLRPC.ChatFull info;
     private final long chatId;
     private int currentReactionsCount, reactionsCount;
@@ -157,10 +165,10 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
                 checkMaxCustomReactions(false);
             }
         });
-        getNotificationCenter().addObserver(this, NotificationCenter.reactionsDidLoad);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.reactionsDidLoad);
         allAvailableReactions.addAll(getMediaDataController().getEnabledReactionsList());
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 512);
-        getNotificationCenter().addObserver(this, NotificationCenter.dialogDeleted);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogDeleted);
         return super.onFragmentCreate();
     }
 
@@ -182,9 +190,11 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
             }
         });
 
-        contentLayout = new LinearLayout(context);
         scrollView = new ScrollView(context);
         scrollView.setFillViewport(true);
+        final LinearLayout contentLayout = new LinearLayout(context);
+        contentLayout.setOrientation(LinearLayout.VERTICAL);
+        scrollView.addView(contentLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         FrameLayout rootLayout = new FrameLayout(context) {
             final AdjustPanLayoutHelper adjustPanLayoutHelper = new AdjustPanLayoutHelper(this) {
@@ -238,14 +248,12 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
                 adjustPanLayoutHelper.onDetach();
             }
         };
-
-        contentLayout.setOrientation(LinearLayout.VERTICAL);
-
-        scrollView.addView(contentLayout);
+        rootLayout.setFocusableInTouchMode(true);
+        rootLayout.requestFocus();
 
         enableReactionsCell = new TextCheckCell(context);
         enableReactionsCell.setHeight(56);
-        enableReactionsCell.setBackgroundColor(Theme.getColor(enableReactionsCell.isChecked() ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked));
+        ThemeBind.backgroundColor(enableReactionsCell, enableReactionsCell.isChecked() ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked);
         enableReactionsCell.setTypeface(AndroidUtilities.bold());
         enableReactionsCell.setColors(Theme.key_windowBackgroundCheckText, Theme.key_switchTrackBlue, Theme.key_switchTrackBlueChecked, Theme.key_switchTrackBlueThumb, Theme.key_switchTrackBlueThumbChecked);
         enableReactionsCell.setOnClickListener(v -> {
@@ -255,24 +263,23 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
             setCheckedEnableReactionCell(enableReactionsCell.isChecked() ? SELECT_TYPE_NONE : SELECT_TYPE_SOME, enableReactionsCell.isChecked() ? false : paid, true);
         });
         contentLayout.addView(enableReactionsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        TextInfoPrivacyCell infoCell = new TextInfoPrivacyCell(context, resourceProvider);
-        infoCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
-        infoCell.setTopPadding(12);
-        infoCell.setBottomPadding(16);
-        infoCell.setText(LocaleController.getString(R.string.ReactionAddEmojiFromAnyPack));
-        contentLayout.addView(infoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        HeaderCell headerCell = new HeaderCell(context);
-        headerCell.setText(LocaleController.getString(R.string.AvailableReactions));
-        headerCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        headerCell.setTextSize(15);
-        headerCell.setTopMargin(14);
+        final TextInfoPrivacyCell reactionsInfoCell = new TextInfoPrivacyCell(context, resourceProvider);
+        ThemeBind.textColor(reactionsInfoCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText4);
+        reactionsInfoCell.setTopPadding(12);
+        reactionsInfoCell.setBottomPadding(16);
+        reactionsInfoCell.setText(LocaleController.getString(R.string.ReactionAddEmojiFromAnyPack));
+        contentLayout.addView(reactionsInfoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         switchLayout = new LinearLayout(context);
         switchLayout.setOrientation(LinearLayout.VERTICAL);
+        contentLayout.addView(switchLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        contentLayout.addView(switchLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        HeaderCell headerCell = new HeaderCell(context);
+        headerCell.setText(LocaleController.getString(R.string.AvailableReactions));
+        ThemeBind.backgroundColor(headerCell, Theme.key_windowBackgroundWhite);
+        headerCell.setTextSize(15);
+        headerCell.setTopMargin(14);
+
         switchLayout.addView(headerCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         editText = new CustomReactionEditText(context, getResourceProvider(), maxReactionsCount) {
@@ -296,14 +303,13 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         editText.setOnFocused(this::showKeyboard);
 
         switchLayout.addView(editText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        LayoutTransition layoutTransition = new LayoutTransition();
+        final LayoutTransition layoutTransition = new LayoutTransition();
         layoutTransition.setDuration(200);
         layoutTransition.enableTransitionType(LayoutTransition.CHANGING);
         switchLayout.setLayoutTransition(layoutTransition);
 
         TextInfoPrivacyCell infoCell2 = new TextInfoPrivacyCell(context, resourceProvider);
-        infoCell2.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
+        ThemeBind.textColor(infoCell2.getTextView(), Theme.key_windowBackgroundWhiteGrayText4);
         infoCell2.setText(AndroidUtilities.replaceSingleTag(
                 getString(R.string.ReactionCreateOwnPack),
                 Theme.key_chat_messageLinkIn, 0,
@@ -343,8 +349,8 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
                 toggleStarsEnabled();
             });
 
-            infoCell = new TextInfoPrivacyCell(context, resourceProvider);
-            infoCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
+            TextInfoPrivacyCell infoCell = new TextInfoPrivacyCell(context, resourceProvider);
+            ThemeBind.textColor(infoCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText4);
             infoCell.setTopPadding(12);
             infoCell.setBottomPadding(70);
             infoCell.setText(AndroidUtilities.withLearnMore(LocaleController.getString(R.string.ChannelEnablePaidReactionsInfo), () -> {
@@ -360,7 +366,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         actionButtonContainerGradient = new ImageView(context);
         actionButtonContainerGradient.setImageResource(R.drawable.gradient_bottom);
         actionButtonContainerGradient.setScaleType(ImageView.ScaleType.FIT_XY);
-        actionButtonContainerGradient.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundGray, resourceProvider), PorterDuff.Mode.SRC_ATOP));
+        ThemeBind.colorFilter(actionButtonContainerGradient, Theme.key_windowBackgroundGray, resourceProvider, PorterDuff.Mode.SRC_ATOP);
         actionButtonContainer.addView(actionButtonContainerGradient, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         actionButton = new UpdateReactionsButton(context, getResourceProvider());
@@ -382,6 +388,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
             }
 
             actionButton.setLoading(true);
+            initialSelectedType = selectedType;
             getMessagesController().setCustomChatReactions(chatId, selectedType, grabReactions(false), currentReactionsCount = reactionsCount, allowPaid, error -> {
                 if (isFinishing()) {
                     return;
@@ -405,26 +412,41 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
                 }
             }, this::finishFragment);
         });
-        rootLayout.addView(scrollView);
+        ThemeBind.backgroundColor(rootLayout, Theme.key_windowBackgroundGray, getResourceProvider());
+        rootLayout.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         rootLayout.addView(actionButtonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 13 + 48 + 13, Gravity.BOTTOM, 0, 0, 0, 0));
         actionButtonContainer.addView(actionButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 13, 13, 13, 13));
-        rootLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-
         bottomDialogLayout = new FrameLayout(context) {
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
                 if (emojiKeyboardVisible && changed) {
                     //support screen rotation
-                    actionButtonContainer.setTranslationY(-bottomDialogLayout.getMeasuredHeight());
-                    updateScrollViewMarginBottom(bottomDialogLayout.getMeasuredHeight());
+                    setEmojiKeyboardProgress(emojiKeyboardAnimator.getFloatValue());
 //                    scrollView.fullScroll(ScrollView.FOCUS_DOWN);
                 }
             }
         };
         bottomDialogLayout.setVisibility(View.INVISIBLE);
         rootLayout.addView(bottomDialogLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+        emojiKeyboardAnimator = new BoolAnimator(0, new FactorAnimator.Target() {
+            @Override
+            public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
+                setEmojiKeyboardProgress(factor);
+            }
 
+            @Override
+            public void onFactorChangeFinished(int id, float finalFactor, FactorAnimator callee) {
+                bottomDialogLayout.setLayerType(View.LAYER_TYPE_NONE, null);
+                if (finalFactor == 0.0f && !emojiKeyboardVisible) {
+                    bottomDialogLayout.setVisibility(View.INVISIBLE);
+                    if (isClearFocusNotWorking()) {
+                        scrollView.setFocusableInTouchMode(false);
+                    }
+                }
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
+            }
+        }, CubicBezierInterpolator.DEFAULT, 350);
         int i = 0;
         if (info.available_reactions instanceof TLRPC.TL_chatReactionsAll) {
             SpannableStringBuilder editable = new SpannableStringBuilder();
@@ -482,9 +504,22 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         }
         initialSelectedEmojis.putAll(selectedEmojisMap);
         initialPaid = paid;
+        initialSelectedType = selectedType;
 
         fragmentView = rootLayout;
         return rootLayout;
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        try {
+            super.onThemeColorsChanged();
+            if (enableReactionsCell != null && enableReactionsCell.getBackground() instanceof ColorDrawable) {
+                enableReactionsCell.setBackgroundColor(Theme.getColor(enableReactionsCell.isChecked() ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked));
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
     }
 
     private void initSelectAnimatedEmojiDialog() {
@@ -559,7 +594,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
 
         selectAnimatedEmojiDialog.setAnimationsEnabled(false);
         selectAnimatedEmojiDialog.setClipChildren(false);
-        selectAnimatedEmojiDialog.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(selectAnimatedEmojiDialog, Theme.key_windowBackgroundWhite);
         bottomDialogLayout.addView(selectAnimatedEmojiDialog, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         backSpaceButtonView = new BackSpaceButtonView(getContext(), getResourceProvider());
@@ -653,7 +688,12 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
         super.onTransitionAnimationEnd(isOpen, backward);
         if (isOpen && selectedType != SELECT_TYPE_NONE) {
+            fragmentView.setFocusableInTouchMode(true);
+            fragmentView.requestFocus();
             editText.setFocusableInTouchMode(true);
+        }
+        if (isOpen) {
+            allowShowEmojiKeyboard = true;
         }
         if (isOpen && !backward) {
             initSelectAnimatedEmojiDialog();
@@ -677,7 +717,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
                 enableReactionsCell.setBackgroundColorAnimatedReverse(clr);
             }
         } else {
-            enableReactionsCell.setBackgroundColor(clr);
+            ThemeBind.backgroundColor(enableReactionsCell, checked ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked);
         }
 
         this.selectedType = selectType;
@@ -685,16 +725,17 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         if (selectType == SELECT_TYPE_SOME || selectType == SELECT_TYPE_ALL || paid) {
             switchLayout.setVisibility(View.VISIBLE);
             actionButtonContainer.setVisibility(View.VISIBLE);
+            switchLayout.animate().setListener(null).cancel();
+            if (animated) {
+                switchLayout.animate().alpha(1f).setDuration(350).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+            } else {
+                switchLayout.setAlpha(1f);
+                actionButtonContainer.setAlpha(1f);
+            }
             if (animated) {
                 actionButtonContainer.animate().setListener(null).cancel();
-                switchLayout.animate().setListener(null).cancel();
-                switchLayout.animate().alpha(1f).setDuration(350).setInterpolator(CubicBezierInterpolator.DEFAULT).setListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        editText.setFocusableInTouchMode(true);
-                    }
-                }).start();
                 actionButtonContainer.animate().alpha(1f).setDuration(350).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+                scrollView.post(() -> editText.setFocusableInTouchMode(true));
                 if (selectedEmojisMap.isEmpty()) {
                     selectAnimatedEmojiDialog.clearSelectedDocuments();
                     editText.setText("");
@@ -717,23 +758,24 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
             if (animated) {
                 closeKeyboard();
                 actionButtonContainer.animate().setListener(null).cancel();
-                switchLayout.animate().setListener(null).cancel();
                 actionButtonContainer.animate().alpha(0f).setDuration(350).setInterpolator(CubicBezierInterpolator.DEFAULT).setListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         actionButtonContainer.setVisibility(View.INVISIBLE);
                     }
                 }).start();
+                editText.setFocusableInTouchMode(false);
+                switchLayout.animate().setListener(null).cancel();
                 switchLayout.animate().alpha(0f).setDuration(350).setInterpolator(CubicBezierInterpolator.DEFAULT).setListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
-                        editText.setFocusableInTouchMode(false);
                         switchLayout.setVisibility(View.INVISIBLE);
                     }
                 }).start();
             } else {
-                switchLayout.setVisibility(View.INVISIBLE);
                 actionButtonContainer.setVisibility(View.INVISIBLE);
+                editText.setFocusableInTouchMode(false);
+                switchLayout.setVisibility(View.INVISIBLE);
             }
         }
     }
@@ -742,9 +784,10 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
         AndroidUtilities.cancelRunOnUIThread(checkAfterFastDeleteRunnable);
-        if (selectedType == SELECT_TYPE_NONE && reactionsCount != currentReactionsCount) {
+        if (!discardChanges && selectedType == SELECT_TYPE_NONE && (reactionsCount != currentReactionsCount || initialSelectedType != SELECT_TYPE_NONE && !initialPaid && !paid)) {
             getMessagesController().setCustomChatReactions(chatId, selectedType, grabReactions(false), reactionsCount, null, null, null);
         }
+        getNotificationCenter().removeObserver(this, NotificationCenter.reactionsDidLoad);
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogDeleted);
     }
 
@@ -789,6 +832,9 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         if (initialPaid != paid) {
             hasChanges = true;
         }
+        if ((selectedType != SELECT_TYPE_NONE || paid) && reactionsCount != currentReactionsCount) {
+            hasChanges = true;
+        }
         if (invoked && hasChanges) {
             AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
             builder.setTitle(getString("UnsavedChanges", R.string.UnsavedChanges));
@@ -797,7 +843,10 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
             builder.setPositiveButton(getString("ApplyTheme", R.string.ApplyTheme), (dialogInterface, i) -> {
                 actionButton.performClick();
             });
-            builder.setNegativeButton(getString(R.string.Discard), (dialogInterface, i) -> finishFragment());
+            builder.setNegativeButton(getString(R.string.Discard), (dialogInterface, i) -> {
+                discardChanges = true;
+                finishFragment();
+            });
             builder.show();
         }
         return hasChanges;
@@ -855,23 +904,16 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     }
 
     private void showKeyboard() {
+        if (!allowShowEmojiKeyboard) {
+            return;
+        }
         if (!emojiKeyboardVisible) {
             emojiKeyboardVisible = true;
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 512);
-            updateScrollViewMarginBottom(bottomDialogLayout.getMeasuredHeight());
             bottomDialogLayout.setVisibility(View.VISIBLE);
-            bottomDialogLayout.setTranslationY(bottomDialogLayout.getMeasuredHeight());
-            bottomDialogLayout.animate().setListener(null).cancel();
-            bottomDialogLayout.animate().translationY(0).withLayer().setDuration(350).setInterpolator(CubicBezierInterpolator.DEFAULT).setUpdateListener(animation -> {
-                actionButtonContainer.setTranslationY(-(float) animation.getAnimatedValue() * bottomDialogLayout.getMeasuredHeight());
-            }).setListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
-//                    scrollView.fullScroll(ScrollView.FOCUS_DOWN);
-//                    scrollView.smoothScrollTo();
-                }
-            }).start();
+            bottomDialogLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            setEmojiKeyboardProgress(emojiKeyboardAnimator.getFloatValue());
+            emojiKeyboardAnimator.setValue(true, true);
         }
     }
 
@@ -879,26 +921,14 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         if (emojiKeyboardVisible) {
             emojiKeyboardVisible = false;
             if (isClearFocusNotWorking()) {
-                switchLayout.setFocusableInTouchMode(true);
-                switchLayout.requestFocus();
+                scrollView.setFocusableInTouchMode(true);
+                scrollView.requestFocus();
             } else {
                 editText.clearFocus();
             }
-            updateScrollViewMarginBottom(0);
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 512);
-            bottomDialogLayout.animate().setListener(null).cancel();
-            bottomDialogLayout.animate().translationY(bottomDialogLayout.getMeasuredHeight()).setDuration(350).withLayer().setInterpolator(CubicBezierInterpolator.DEFAULT).setUpdateListener(animation -> {
-                actionButtonContainer.setTranslationY(-(1f - (float) animation.getAnimatedValue()) * bottomDialogLayout.getMeasuredHeight());
-            }).setListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
-                    bottomDialogLayout.setVisibility(View.INVISIBLE);
-                    if (isClearFocusNotWorking()) {
-                        switchLayout.setFocusableInTouchMode(false);
-                    }
-                }
-            }).start();
+            bottomDialogLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            emojiKeyboardAnimator.setValue(false, true);
             return true;
         }
         return false;
@@ -908,10 +938,19 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         return Build.MODEL.toLowerCase().startsWith("zte") && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P;
     }
 
-    private void updateScrollViewMarginBottom(int margin) {
-        ViewGroup.MarginLayoutParams marginLayoutParams = ((ViewGroup.MarginLayoutParams) scrollView.getLayoutParams());
-        marginLayoutParams.bottomMargin = margin;
-        scrollView.setLayoutParams(marginLayoutParams);
+    private void setEmojiKeyboardProgress(float progress) {
+        final float keyboardProgress = MathUtils.clamp(progress, 0.0f, 1.0f);
+        if (bottomDialogLayout == null || actionButtonContainer == null) {
+            return;
+        }
+        final int keyboardSpace = Math.round(keyboardProgress * bottomDialogLayout.getMeasuredHeight());
+        bottomDialogLayout.setTranslationY((1f - keyboardProgress) * bottomDialogLayout.getMeasuredHeight());
+        actionButtonContainer.setTranslationY(-keyboardSpace);
+        final ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) scrollView.getLayoutParams();
+        if (params.bottomMargin != keyboardSpace) {
+            params.bottomMargin = keyboardSpace;
+            scrollView.setLayoutParams(params);
+        }
     }
 
     @Override

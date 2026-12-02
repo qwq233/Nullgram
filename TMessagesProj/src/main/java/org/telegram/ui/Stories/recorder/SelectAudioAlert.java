@@ -1,7 +1,8 @@
 package org.telegram.ui.Stories.recorder;
 
+import org.telegram.utils.glass.positions.GlassPositionsMerger;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
-import static org.telegram.messenger.AndroidUtilities.escape;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -21,11 +22,8 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -55,10 +53,8 @@ import org.telegram.ui.Cells.SharedAudioCell;
 import org.telegram.ui.Components.BottomSheetWithRecyclerListView;
 import org.telegram.ui.Components.ChatAttachAlertAudioLayout;
 import org.telegram.ui.Components.CubicBezierInterpolator;
-import org.telegram.ui.Components.EditTextCaption;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.ProfileMusicView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -156,7 +152,7 @@ public class SelectAudioAlert extends BottomSheetWithRecyclerListView implements
         containerView.addView(shadow, shadowParams);
         containerView.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL));
 
-        setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        setBackgroundColorKey(Theme.key_windowBackgroundGray); // BottomSheet recolors it on theme changes
         recyclerListView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
         final DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
         itemAnimator.setSupportsChangeAnimations(false);
@@ -229,6 +225,10 @@ public class SelectAudioAlert extends BottomSheetWithRecyclerListView implements
                 }
             }
         });
+        glassEngine.addScrolledView(recyclerListView);
+
+        glassEngine.setRoot(containerView);
+        glassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
     }
 
     @Override
@@ -698,7 +698,7 @@ public class SelectAudioAlert extends BottomSheetWithRecyclerListView implements
     @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.musicListLoaded);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.musicListLoaded);
     }
 
     @Override

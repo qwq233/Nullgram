@@ -29,6 +29,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ChatSearchTabs;
@@ -88,7 +89,7 @@ public class TimezoneSelector extends BaseFragment implements NotificationCenter
         searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search));
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -111,7 +112,7 @@ public class TimezoneSelector extends BaseFragment implements NotificationCenter
         emptyView.addView(emptyImageView, LayoutHelper.createLinear(130, 130, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 42, 0, 12));
         TextView emptyTextView = new TextView(context);
         emptyTextView.setText(getString(R.string.TimezoneNotFound));
-        emptyTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
+        ThemeBind.textColor(emptyTextView, Theme.key_windowBackgroundWhiteGrayText, resourceProvider);
         emptyTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         emptyView.addView(emptyTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
@@ -127,7 +128,7 @@ public class TimezoneSelector extends BaseFragment implements NotificationCenter
     public boolean onFragmentCreate() {
         systemTimezone = TimezonesController.getInstance(currentAccount).getSystemTimezoneId();
         useSystem = TextUtils.equals(systemTimezone, currentTimezone);
-        getNotificationCenter().addObserver(this, NotificationCenter.timezonesUpdated);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.timezonesUpdated);
         return super.onFragmentCreate();
     }
 

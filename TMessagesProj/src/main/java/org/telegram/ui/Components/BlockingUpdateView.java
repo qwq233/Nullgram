@@ -34,6 +34,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
 
 import java.io.File;
@@ -43,7 +44,7 @@ import kotlin.Unit;
 import top.qwq2333.nullgram.utils.APKUtils;
 import top.qwq2333.nullgram.utils.UpdateUtils;
 
-public class BlockingUpdateView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+public class BlockingUpdateView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, Theme.Colorable {
 
     private TextView textView;
     private TextView acceptTextView;
@@ -61,7 +62,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
 
     public BlockingUpdateView(final Context context) {
         super(context);
-        setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite);
 
         int top = (int) (AndroidUtilities.statusBarHeight / AndroidUtilities.density);
 
@@ -95,7 +96,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         scrollView.addView(container);
 
         TextView titleTextView = new TextView(context);
-        titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
         titleTextView.setTypeface(AndroidUtilities.bold());
@@ -103,8 +104,8 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         container.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
 
         textView = new TextView(context);
-        textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        textView.setLinkTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText));
+        ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText);
+        ThemeBind.linkTextColor(textView, Theme.key_windowBackgroundWhiteLinkText);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         textView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
         textView.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
@@ -325,6 +326,34 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
 
     Drawable gradientDrawableTop = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {Theme.getColor(Theme.key_windowBackgroundWhite), Color.TRANSPARENT });
     Drawable gradientDrawableBottom = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[] {Theme.getColor(Theme.key_windowBackgroundWhite), Color.TRANSPARENT });
+
+    private boolean themeColorsApplied;
+    private int lastGradientColor, lastEdgeEffectColor;
+
+    @Override
+    public void updateColors() {
+        try {
+            final int color = Theme.getColor(Theme.key_windowBackgroundWhite);
+            if (!themeColorsApplied || color != lastGradientColor) {
+                lastGradientColor = color;
+                if (gradientDrawableTop instanceof GradientDrawable) {
+                    ((GradientDrawable) gradientDrawableTop).setColors(new int[] {color, Color.TRANSPARENT });
+                }
+                if (gradientDrawableBottom instanceof GradientDrawable) {
+                    ((GradientDrawable) gradientDrawableBottom).setColors(new int[] {color, Color.TRANSPARENT });
+                }
+            }
+            final int edgeColor = Theme.getColor(Theme.key_actionBarDefault);
+            if (scrollView != null && (!themeColorsApplied || edgeColor != lastEdgeEffectColor)) {
+                lastEdgeEffectColor = edgeColor;
+                AndroidUtilities.setScrollViewEdgeEffectColor(scrollView, edgeColor);
+            }
+            themeColorsApplied = true;
+            invalidate();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
