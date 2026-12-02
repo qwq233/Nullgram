@@ -8,7 +8,7 @@
 -keep @androidx.annotation.Keep class * { *; }
 -keepclasseswithmembers class * { @androidx.annotation.Keep *; }
 
-# org.webrtc and org.jni_zero: TMessagesProj_Modules/webrtc/consumer-rules.pro
+# org.webrtc and org.jni_zero: libs/webrtc/consumer-rules.pro
 -keep class org.webrtc.voiceengine.* { *; }
 -keep class org.telegram.messenger.* { *; }
 -keep class org.telegram.messenger.camera.* { *; }

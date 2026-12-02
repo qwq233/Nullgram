@@ -1,6 +1,6 @@
 # org.webrtc in Telegram
 
-The `:TMessagesProj_Modules:webrtc` module (`TMessagesProj_Modules/webrtc`) holds the Java side of the WebRTC Android SDK and of jni_zero; their
+The `:libs:webrtc` module (`libs/webrtc`) holds the Java side of the WebRTC Android SDK and of jni_zero; their
 native side is built into TMessagesProj's libtmessages (JNI binds by class name, so the module split costs nothing). R8
 keep rules are the module's `consumer-rules.pro`.
 

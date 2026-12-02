@@ -193,8 +193,8 @@ dependencies {
     implementation(libs.media3.dash)
     implementation(libs.media3.hls)
     implementation(libs.media3.session)
-    implementation(project(":jlatexmath"))
-    implementation(project(":TMessagesProj_Modules:webrtc"))
+    implementation(project(":libs:jlatexmath"))
+    implementation(project(":libs:webrtc"))
     implementation(libs.androidx.swiperefreshlayout)
 
     implementation(libs.kotlin.stdlib.common)

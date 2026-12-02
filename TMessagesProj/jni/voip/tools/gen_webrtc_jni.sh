@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the jni_zero glue for the WebRTC Java SDK copy in TMessagesProj_Modules/webrtc/src/main/java/org/webrtc.
+# Generates the jni_zero glue for the WebRTC Java SDK copy in libs/webrtc/src/main/java/org/webrtc.
 #
 # Outputs:
 #   TMessagesProj/jni/voip/webrtc_jni_generated/sdk/android/generated_*/X_jni.h (+ X_shared_jni.h)
@@ -7,8 +7,8 @@
 #       -> add TMessagesProj/jni/voip/webrtc_jni_generated as an include dir.
 #   TMessagesProj/jni/voip/third_party/jni_zero/{generate_jni,system_jni,system_jni_unchecked_exceptions}/X_jni.h
 #       -> resolved through the include dir that already makes "third_party/jni_zero/jni_zero.h" work.
-#   TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/**/XJni.java, org/jni_zero/XJni.java: the @NativeMethods proxies.
-#   TMessagesProj_Modules/webrtc/src/main/java/org/jni_zero/GEN_JNI.java: every Java->native method of the app's jni_zero
+#   libs/webrtc/src/main/java/org/webrtc/**/XJni.java, org/jni_zero/XJni.java: the @NativeMethods proxies.
+#   libs/webrtc/src/main/java/org/jni_zero/GEN_JNI.java: every Java->native method of the app's jni_zero
 #       classes; native symbols are Java_org_jni_1zero_GEN_1JNI_<pkg>_1<Class>_1<method>.
 #
 # Mode: per-file headers, no JNI multiplexing, no hashed names, safe pointers on and private @CalledByNative
@@ -22,7 +22,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VOIP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJ_DIR="$(cd "$VOIP_DIR/../.." && pwd)"
-JAVA_ROOT="$PROJ_DIR/../TMessagesProj_Modules/webrtc/src/main/java"
+JAVA_ROOT="$PROJ_DIR/../libs/webrtc/src/main/java"
 OUT_DIR="$VOIP_DIR/webrtc_jni_generated"
 JNI_ZERO_OUT="$VOIP_DIR/third_party/jni_zero"
 
