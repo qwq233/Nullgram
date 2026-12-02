@@ -1117,6 +1117,15 @@ public abstract class BaseFragment {
                         if (!lastFragment.isSwipeBackEnabled(event)) {
                             return false;
                         }
+                        // as in ActionBarLayout: a row that can scroll back under the finger takes the swipe
+                        final View root = lastFragment.getFragmentView();
+                        if (event != null && root instanceof ViewGroup && root.isAttachedToWindow()) {
+                            final int[] location = new int[2];
+                            root.getLocationOnScreen(location);
+                            if (ActionBarLayout.findScrollingChild((ViewGroup) root, event.getRawX() - location[0], event.getRawY() - location[1]) != null) {
+                                return false;
+                            }
+                        }
                     }
                     return true;
                 }
@@ -1578,6 +1587,17 @@ public abstract class BaseFragment {
     }
 
     protected Insets mSystemInsets = Insets.NONE;
+
+    /**
+     * The top inset of a simple glass list: the header's. A header occupying the status bar keeps its row under it even
+     * where the window gives the fragment no top inset (a sheet), and the list starts under that row.
+     */
+    private int getSimpleGlassTopInset() {
+        if (actionBar != null && actionBar.getOccupyStatusBar()) {
+            return Math.max(mSystemInsets.top, AndroidUtilities.statusBarHeight);
+        }
+        return mSystemInsets.top;
+    }
 
     public WindowInsetsCompat onInsetsInternal(@NonNull View view, @NonNull WindowInsetsCompat windowInsets) {
         // stable: bars hidden over the fragment (the photo viewer hiding its controls) do not move its content

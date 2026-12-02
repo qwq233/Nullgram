@@ -122,7 +122,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     private int initialSelectedType;
     private boolean discardChanges;
 
-    private final int maxReactionsCount = getMessagesController().boostsChannelLevelMax;
+    private final int maxReactionsCount = getMessagesController().config.boostsChannelLevelMax.get();
     private boolean emojiKeyboardVisible = false;
     private boolean allowShowEmojiKeyboard;
     private BoolAnimator emojiKeyboardAnimator;
@@ -328,9 +328,9 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         if (info instanceof TLRPC.TL_chatFull ? (info.flags & 1048576) != 0 : (info.flags2 & 8192) != 0) {
             currentReactionsCount = reactionsCount = info.reactions_limit;
         } else {
-            currentReactionsCount = reactionsCount = getMessagesController().reactionsUniqMax;
+            currentReactionsCount = reactionsCount = getMessagesController().config.reactionsUniqMax.get();
         }
-        slideView.set(reactionsCount, SlideIntChooseView.Options.make(0, "MaximumReactionsValue", 1, getMessagesController().reactionsUniqMax), value -> {
+        slideView.set(reactionsCount, SlideIntChooseView.Options.make(0, "MaximumReactionsValue", 1, getMessagesController().config.reactionsUniqMax.get()), value -> {
             reactionsCount = value;
         });
         switchLayout.addView(slideView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));

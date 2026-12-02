@@ -860,7 +860,6 @@ public class SharedConfig {
             playOrderReversed = !shuffleMusic && preferences.getBoolean("playOrderReversed", false);
             inappCamera = !Config.disableInstantCamera;
             hasCameraCache = preferences.contains("cameraCache");
-            roundCamera16to9 = true;
             repeatMode = preferences.getInt("repeatMode", 0);
             fontSize = preferences.getInt("fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 18 : 16);
             fontSizeIsDefault = !preferences.contains("fons_size");
@@ -925,9 +924,7 @@ public class SharedConfig {
             isFloatingDebugActive = preferences.getBoolean("floatingDebugActive", false);
             updateStickersOrderOnSend = !Config.disableStickersAutoReorder;
             dayNightWallpaperSwitchHint = preferences.getInt("dayNightWallpaperSwitchHint", 0);
-            bigCameraForRound = preferences.getBoolean("bigCameraForRound", false);
             useNewBlur = preferences.getBoolean("useNewBlur", true);
-            useCamera2Force = !preferences.contains("useCamera2Force_2") ? null : preferences.getBoolean("useCamera2Force_2", false);
             useSurfaceInStories = preferences.getBoolean("useSurfaceInStories", Build.VERSION.SDK_INT >= 30);
             payByInvoice = preferences.getBoolean("payByInvoice", false);
             photoViewerBlur = preferences.getBoolean("photoViewerBlur", true);
@@ -1640,14 +1637,6 @@ public class SharedConfig {
         Config.toggleDisableInstantCamera();
     }
 
-    public static void toggleRoundCamera16to9() {
-        roundCamera16to9 = !roundCamera16to9;
-        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        SharedPreferences.Editor editor = preferences.edit();
-        editor.putBoolean("roundCamera16to9", roundCamera16to9);
-        editor.apply();
-    }
-
     public static void setDistanceSystemType(int type) {
         distanceSystemType = type;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -2055,6 +2044,10 @@ public class SharedConfig {
                 .apply();
     }
 
+    public static boolean deviceIsAverage() {
+        return getDevicePerformanceClass() <= PERFORMANCE_CLASS_AVERAGE;
+    }
+
     public static void toggleUseNewBlur() {
         useNewBlur = !useNewBlur;
         ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
@@ -2063,16 +2056,6 @@ public class SharedConfig {
                 .apply();
     }
 
-    public static boolean isUsingCamera2(int currentAccount) {
-        return useCamera2Force == null ? !MessagesController.getInstance(currentAccount).androidDisableRoundCamera2 : useCamera2Force;
-    }
-
-    public static void toggleUseCamera2(int currentAccount) {
-        ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
-                .edit()
-                .putBoolean("useCamera2Force_2", useCamera2Force = !isUsingCamera2(currentAccount))
-                .apply();
-    }
 
 
     @Deprecated

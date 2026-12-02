@@ -23,7 +23,7 @@ object Version {
     val java = JavaVersion.VERSION_21
 
     @JvmStatic
-    val officialVersionName = "13.3.1"
+    val officialVersionName = "13.4.0"
 
     @JvmStatic
     val isStable = true

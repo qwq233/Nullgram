@@ -419,7 +419,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             return;
         }
 
-        if ("alternative".equalsIgnoreCase(MessagesController.getInstance(currentAccount).translationsManualEnabled)
+        if ("alternative".equalsIgnoreCase(MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get())
             && TranslateHelper.getCurrentProvider() == TelegramTranslator.INSTANCE) {
             translateAlt();
             return;

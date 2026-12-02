@@ -56,6 +56,8 @@ nvWebsocket = "2.14"
 playServicesWearable = "20.0.1"
 
 [libraries]
+androidx-annotation = { module = "androidx.annotation:annotation", version = "1.9.1" }
+androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version = "1.2.0" }
 androidx-activity = { module = "androidx.activity:activity", version.ref = "activity" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-core-fingerprint-compat = { module = "androidx.core:core", version.ref = "coreFingerprintCompat" }

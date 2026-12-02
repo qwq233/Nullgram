@@ -517,6 +517,16 @@ public final class BulletinFactory {
         return create(layout, Bulletin.DURATION_LONG);
     }
 
+    public Bulletin createSimpleBulletin(int iconRawId, CharSequence text, boolean pillStyle) {
+        if (!pillStyle) return createSimpleBulletin(iconRawId, text);
+        return createSimpleBulletin(iconRawId, text).setDuration(1780).setTag(Bulletin.TAG_CHANNEL_MEMBERSHIP);
+    }
+
+    public Bulletin createSimpleBulletin(Drawable drawable, CharSequence text, boolean pillStyle) {
+        if (!pillStyle) return createSimpleBulletin(drawable, text);
+        return createSimpleBulletin(drawable, text).setDuration(1780).setTag(Bulletin.TAG_CHANNEL_MEMBERSHIP);
+    }
+
     public Bulletin createSimpleBulletin(Drawable drawable, CharSequence text) {
         final Bulletin.LottieLayout layout = new Bulletin.LottieLayout(getContext(), resourcesProvider);
         layout.imageView.setImageDrawable(drawable);

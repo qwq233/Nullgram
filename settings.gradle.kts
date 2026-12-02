@@ -58,7 +58,8 @@ include(
     ":libs:tcp2ws",
     ":libs:pangu",
     ":libs:ksp",
-    ":jlatexmath"
+    ":jlatexmath",
+    ":TMessagesProj_Modules:webrtc"
 )
-project(":jlatexmath").projectDir = file("TMessagesProj/lib/jlatexmath/jlatexmath")
+project(":jlatexmath").projectDir = file("TMessagesProj_Modules/jlatexmath/jlatexmath")
 

@@ -204,7 +204,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			addView(emptyTextView1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 17, 40, 17, 0));
 
 			emptyTextView2 = new TextView(context);
-			String help = formatString(R.string.MakeYourFirstCallHint, getMessagesController().conferenceCallSizeLimit);
+			String help = formatString(R.string.MakeYourFirstCallHint, getMessagesController().config.conferenceCallSizeLimit.get());
 			if (AndroidUtilities.isTablet() && !AndroidUtilities.isSmallTablet()) {
 				help = help.replace('\n', ' ');
 			}
@@ -898,7 +898,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 				final TL_phone.getGroupCall req = new TL_phone.getGroupCall();
 				req.call = inputGroupCall;
-				req.limit = getMessagesController().conferenceCallSizeLimit;
+				req.limit = getMessagesController().config.conferenceCallSizeLimit.get();
 				final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
 					progressDialog.dismiss();
 					if (res instanceof TL_phone.groupCall) {
@@ -955,7 +955,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 				final TL_phone.getGroupCall req = new TL_phone.getGroupCall();
 				req.call = inputGroupCall;
-				req.limit = getMessagesController().conferenceCallSizeLimit;
+				req.limit = getMessagesController().config.conferenceCallSizeLimit.get();
 				final int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
 					progressDialog.dismiss();
 					if (res instanceof TL_phone.groupCall) {

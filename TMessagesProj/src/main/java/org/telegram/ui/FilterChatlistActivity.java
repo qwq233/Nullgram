@@ -763,7 +763,7 @@ public class FilterChatlistActivity extends BaseFragment {
     }
 
     private int getMaxChats() {
-        return getUserConfig().isPremium() ? getMessagesController().dialogFiltersChatsLimitPremium : getMessagesController().dialogFiltersChatsLimitDefault;
+        return getUserConfig().isPremium() ? getMessagesController().config.dialogFiltersChatsLimitPremium.get() : getMessagesController().config.dialogFiltersChatsLimitDefault.get();
     }
 
     private void deselectAll(FolderBottomSheet.HeaderCell headerCell, boolean deselect) {

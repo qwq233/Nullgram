@@ -387,6 +387,11 @@ public class PreviewView extends FrameLayout {
         }
     }
 
+    /** The video can be seeked in (see VideoPlayer.isSeekable); true with no video. */
+    public boolean isSeekable() {
+        return videoPlayer == null || videoPlayer.isSeekable();
+    }
+
     public long getCurrentPosition() {
         if (videoPlayer != null) {
             return videoPlayer.getCurrentPosition();

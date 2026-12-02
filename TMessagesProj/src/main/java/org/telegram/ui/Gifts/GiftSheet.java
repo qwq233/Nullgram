@@ -127,6 +127,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.EffectsTextView;
 import org.telegram.ui.Components.ExtendedGridLayoutManager;
 import org.telegram.ui.Components.FlickerLoadingView;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.Premium.GiftPremiumBottomSheet;
@@ -277,13 +278,13 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
         final ResaleGiftsFragment.BalanceView balanceView = new ResaleGiftsFragment.BalanceView(context, currentAccount, resourcesProvider);
         ScaleStateListAnimator.apply(balanceView);
         balanceView.setOnClickListener(v -> {
-            if (balanceView.lastBalance <= 0) return;
             final BaseFragment lastFragment = LaunchActivity.getLastFragment();
             if (lastFragment != null) {
                 final BaseFragment.BottomSheetParams bottomSheetParams = new BaseFragment.BottomSheetParams();
                 bottomSheetParams.transitionFromLeft = true;
                 bottomSheetParams.allowNestedScroll = false;
-                lastFragment.showAsSheet(new StarsIntroActivity(), bottomSheetParams);
+                final ItemOptions balanceOptions = ItemOptions.makeOptions(topView, resourcesProvider, balanceView);
+                balanceView.open(balanceOptions, page -> lastFragment.showAsSheet(page, bottomSheetParams), balanceOptions::show);
             }
         });
         topView.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP, 0, -3, -10, 0));
@@ -962,7 +963,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                 }
             }
         }
-        if (!MessagesController.getInstance(currentAccount).stargiftsBlocked && (!gifts.isEmpty() || userSettings != null && !userSettings.disallow_unique_stargifts && myGifts != null && !myGifts.gifts.isEmpty())) {
+        if (!MessagesController.getInstance(currentAccount).config.stargiftsBlocked.get() && (!gifts.isEmpty() || userSettings != null && !userSettings.disallow_unique_stargifts && myGifts != null && !myGifts.gifts.isEmpty())) {
             if (!pushedTopView) {
                 items.add(UItem.asCustom(topView));
             } else {
@@ -1699,7 +1700,9 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     cardBackground.setStrokeColors(PREMIUM_STROKE);
                 }
             } else {
-                cardBackground.setStrokeColors(gift.require_premium && !(allowResaleInGifts && gift.availability_resale > 0) ? PREMIUM_STROKE : null);
+                // the premium outline marks a premium-only gift in the store; a collectible keeps the flag of its base gift
+                final boolean premiumOnlyInStore = gift.require_premium && !(gift instanceof TL_stars.TL_starGiftUnique);
+                cardBackground.setStrokeColors(premiumOnlyInStore && !(allowResaleInGifts && gift.availability_resale > 0) ? PREMIUM_STROKE : null);
             }
             titleView.setVisibility(View.GONE);
             subtitleView.setVisibility(View.GONE);
@@ -2088,6 +2091,13 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     } else {
                         ribbon.setText(getString(R.string.Gift2LimitedAuction), true);
                     }
+                } else if (gift.is_new) {
+                    ribbon.setVisibility(View.VISIBLE);
+                    setRibbonColorKey(Theme.key_gift_ribbon);
+                    ribbon.setStrokeColor(0);
+                    ribbonStrokeThemed = false;
+                    ribbon.setBackdrop(null);
+                    ribbon.setText(getString(R.string.Gift2NewRibbon), true);
                 } else if (gift.require_premium) {
                     ribbon.setVisibility(View.VISIBLE);
                     ribbon.setBackdrop(null);

@@ -3363,7 +3363,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (TextUtils.isEmpty(hash)) {
             return;
         }
-        String baseUrl = MessagesController.getInstance(currentAccount).tonBlockchainExplorerUrl;
+        String baseUrl = MessagesController.getInstance(currentAccount).config.tonBlockchainExplorerUrl.get();
         if (TextUtils.isEmpty(baseUrl)) {
             baseUrl = "https://tonviewer.com/";
         } else if (!baseUrl.endsWith("/")) {

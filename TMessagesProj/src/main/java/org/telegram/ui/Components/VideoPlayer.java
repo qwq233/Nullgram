@@ -844,7 +844,7 @@ public class VideoPlayer implements Player.Listener, AnalyticsListener, Notifica
         if (original != null) {
             documents.add(original);
         }
-        if (!MessagesController.getInstance(currentAccount).videoIgnoreAltDocuments && alt_documents != null) {
+        if (!MessagesController.getInstance(currentAccount).config.videoIgnoreAltDocuments.get() && alt_documents != null) {
             documents.addAll(alt_documents);
         }
 
@@ -1663,6 +1663,14 @@ public class VideoPlayer implements Player.Listener, AnalyticsListener, Notifica
 
     public void seekTo(long positionMs) {
         seekTo(positionMs, false);
+    }
+
+    /**
+     * The video can be seeked in. Not a fragmented MP4 without an index, for one: the player can only start it over,
+     * a seek to anywhere lands on its beginning.
+     */
+    public boolean isSeekable() {
+        return player != null && player.isCurrentMediaItemSeekable();
     }
 
     public void seekTo(long positionMs, boolean fast) {
