@@ -9283,14 +9283,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 final float onlineMaxWidth = params2.width;
                 final float onlinePadding = !hasFallbackPhoto && onlineTextView.getExactWidth() <= onlineMaxWidth - onlineTextView.getPaddingLeft() - onlineTextView.getPaddingRight() ? onlineTextView.getPaddingLeft() : 0;
                 float onlineX = viewportWidth / 2f - (params2.leftMargin + onlinePadding + Math.min(onlineTextView.getExactWidth(), onlineMaxWidth) * 0.5f);
+                final FrameLayout.LayoutParams params3 = (FrameLayout.LayoutParams) idTextView.getLayoutParams();
+                float idX = viewportWidth / 2f - (params3.leftMargin + idTextView.getMeasuredWidth() * 0.5f);
 
                 this.nameX = nameX;
                 this.onlineX = onlineX;
+                this.idX = idX;
                 onlineTextRatingPadding = onlinePadding;
                 if (openAnimationInProgress) {
                     // from the title of the chat's header to the centre
                     nameX = AndroidUtilities.lerp(getPreviousHeaderTranslationX(nameTextView, PREVIOUS_HEADER_TITLE, minimizedX), nameX, diff);
                     onlineX = AndroidUtilities.lerp(getPreviousHeaderTranslationX(onlineTextView, PREVIOUS_HEADER_SUBTITLE, minimizedX), onlineX, diff);
+                    idX = AndroidUtilities.lerp(minimizedX, idX, diff);
                 }
 
                 if (expandAnimator == null || !expandAnimator.isRunning()) {
@@ -9298,6 +9302,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setTranslationY(nameY);
                     onlineTextView.setTranslationX(getOnlineTextViewTranslationXWithOffsets(onlineX, onlineTextRatingPadding * diff));
                     onlineTextView.setTranslationY(getOnlineTextViewTranslationYWithOffsets(onlineY));
+                    idTextView.setTranslationX(idX);
+                    idTextView.setTranslationY(idY);
                 }
                 updateTextLayoutBasedOnTranslation();
                 updateCollectibleHint();
@@ -9354,6 +9360,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameX = listView.getMeasuredWidth() / 2f - (params.leftMargin + nameTextView.getExactWidth() * nameScale * 0.5f);
         params = (FrameLayout.LayoutParams) onlineTextView.getLayoutParams();
         onlineX = listView.getMeasuredWidth() / 2f - (params.leftMargin + (hasFallbackPhoto ? 0 : onlineTextView.getPaddingLeft()) + onlineTextView.getExactWidth() * 0.5f);
+        params = (FrameLayout.LayoutParams) idTextView.getLayoutParams();
+        idX = listView.getMeasuredWidth() / 2f - (params.leftMargin + idTextView.getMeasuredWidth() * 0.5f);
         onlineTextRatingPadding = hasFallbackPhoto ? 0 : onlineTextView.getPaddingLeft();
 
         if (playProfileAnimation != 2)
