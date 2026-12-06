@@ -302,7 +302,7 @@ public class NewsActivity extends BaseFragment implements NotificationCenter.Not
         root.addView(feeds[SEARCH].list, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         tabs = createTabs(context);
         ThemeBind.backgroundColor(tabs, Theme.key_windowBackgroundWhite, resourceProvider);
-        root.addView(tabs, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP));
+        root.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         saveInterestsPill = new FrameLayout(context);
         saveInterestsButton = new ButtonWithCounterView(context, resourceProvider);
         saveInterestsButton.setUseWrapContent(true);
