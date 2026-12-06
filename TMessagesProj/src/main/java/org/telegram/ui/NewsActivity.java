@@ -76,7 +76,6 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
-import org.telegram.ui.Components.FilterTabsView;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.FeedRefreshLayout;
 import org.telegram.ui.Components.ItemOptions;
@@ -89,6 +88,7 @@ import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Components.inset.WindowAnimatedInsetsProvider;
 import org.telegram.ui.Components.ViewPagerFixed;
+import org.telegram.ui.Components.ViewPagerFixed.TabsView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -114,7 +114,8 @@ public class NewsActivity extends BaseFragment implements NotificationCenter.Not
     private final HashSet<Integer> savedCategories = new HashSet<>();
     private boolean savingCategories, destroyed, categoriesLoading, categoriesError, categoriesSaved;
     private ViewPagerFixed pager;
-    private FilterTabsView tabs;
+    private TabsView tabs;
+    private View tabsDivider;
     private int navigationBarHeight;
     private FrameLayout saveInterestsPill;
     private ButtonWithCounterView saveInterestsButton;
@@ -260,10 +261,6 @@ public class NewsActivity extends BaseFragment implements NotificationCenter.Not
             LaunchActivity.instance.getRootAnimatedInsetsListener().subscribeToWindowInsetsAnimation(this);
         }
         pager = new ViewPagerFixed(context) {
-            @Override public void onTabAnimationUpdate(boolean manual) {
-                super.onTabAnimationUpdate(manual);
-                syncTabs();
-            }
             @Override public void onStartTracking() {
                 super.onStartTracking();
                 closeEmptySearch();
@@ -280,6 +277,9 @@ public class NewsActivity extends BaseFragment implements NotificationCenter.Not
         pager.setAdapter(new ViewPagerFixed.Adapter() {
             @Override public int getItemCount() { return 2; }
             @Override public int getItemViewType(int position) { return position; }
+            @Override public CharSequence getItemTitle(int position) {
+                return position == 0 ? getString(R.string.NewsForYou) : getString(R.string.Added);
+            }
             @Override public View createView(int viewType) {
                 FeedState state = feeds[viewType];
                 state.list = createFeedList(context, viewType);
@@ -300,9 +300,14 @@ public class NewsActivity extends BaseFragment implements NotificationCenter.Not
         feeds[SEARCH].list.setAlpha(0f);
         feeds[SEARCH].list.setVisibility(View.GONE);
         root.addView(feeds[SEARCH].list, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        tabs = createTabs(context);
+        tabs = pager.createTabsView(false, 8);
         ThemeBind.backgroundColor(tabs, Theme.key_windowBackgroundWhite, resourceProvider);
-        root.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        root.addView(tabs, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP));
+        tabsDivider = new View(context);
+        ThemeBind.backgroundColor(tabsDivider, Theme.key_divider, resourceProvider);
+        FrameLayout.LayoutParams dividerParams = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1, Gravity.TOP, 0, 44, 0, 0);
+        dividerParams.height = 1;
+        root.addView(tabsDivider, dividerParams);
         saveInterestsPill = new FrameLayout(context);
         saveInterestsButton = new ButtonWithCounterView(context, resourceProvider);
         saveInterestsButton.setUseWrapContent(true);
@@ -514,6 +519,7 @@ public class NewsActivity extends BaseFragment implements NotificationCenter.Not
         animateVisible(pager, !visible, 1f);
         animateVisible(results, visible, 1f);
         if (tabs != null) tabs.setVisibility(visible ? View.GONE : View.VISIBLE);
+        if (tabsDivider != null) tabsDivider.setVisibility(visible ? View.GONE : View.VISIBLE);
         if (visible) results.scrollToPosition(0);
     }
 
@@ -1651,51 +1657,6 @@ public class NewsActivity extends BaseFragment implements NotificationCenter.Not
             swipeReturn.setDuration(commit ? 315 : 300);
             swipeReturn.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
             swipeReturn.start();
-        }
-    }
-
-    private FilterTabsView createTabs(Context context) {
-        FilterTabsView view = new FilterTabsView(context, resourceProvider);
-        view.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
-            @Override public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {
-                if (pager != null) pager.scrollToPosition(tab.id);
-            }
-            @Override public void onPageScrolled(float progress) {}
-            @Override public void onSamePageSelected() {
-                scrollToTop();
-            }
-            @Override public int getTabCounter(int tabId) {
-                return 0;
-            }
-            @Override public boolean didSelectTab(FilterTabsView.TabView tabView, boolean selected) {
-                return false;
-            }
-            @Override public boolean isTabMenuVisible() {
-                return false;
-            }
-            @Override public void onDeletePressed(int id) {}
-            @Override public void onPageReorder(int fromId, int toId) {}
-            @Override public boolean canPerformActions() {
-                return !searching;
-            }
-        });
-        view.addTab(0, 0, getString(R.string.NewsForYou), null, null, false, false, false);
-        view.addTab(1, 1, getString(R.string.Added), null, null, false, false, false);
-        view.finishAddingTabs(false);
-        view.selectTabWithId(0, 1f);
-        return view;
-    }
-
-    /** Moves the tabs' indicator with a swipe, and settles it where the pager lands; a tapped tab animates its own. */
-    private void syncTabs() {
-        if (tabs == null || pager == null || tabs.isAnimatingIndicator()) return;
-        int current = pager.getCurrentPosition();
-        float position = pager.getPositionAnimated();
-        float offset = Math.abs(position - current);
-        if (offset < .001f) {
-            tabs.selectTabWithId(current, 1f);
-        } else {
-            tabs.selectTabWithId(position > current ? current + 1 : current - 1, offset);
         }
     }
 }
