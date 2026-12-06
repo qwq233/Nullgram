@@ -12004,12 +12004,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     private int getPagePaddingTop(int type) {
+        final int archivedStoriesPadding = type == TAB_ARCHIVED_STORIES ? dp(64) : 0;
+        if (viewType == VIEW_TYPE_PROFILE_ACTIVITY && !pagesFullscreen) {
+            return archivedStoriesPadding;
+        }
         return (
             pagesTabsTop + pagesOverscanTop +
             dp(48 + 6) +
             topLayoutPadding +
             getStoriesTabsPadding(type) +
-            (type == TAB_ARCHIVED_STORIES ? dp(64) : 0)
+            archivedStoriesPadding
         );
     }
 
