@@ -11348,19 +11348,19 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             File temp = new File(originalPath);
                             long startTime = 0;
                             boolean muted = false;
+                            boolean canReuseSentVideo = !isEncrypted && info.ttl == 0 && !forceDisableCheckSentMedia &&
+                                    (videoEditedInfo == null || videoEditedInfo.filterState == null && videoEditedInfo.paintPath == null &&
+                                            videoEditedInfo.mediaEntities == null && videoEditedInfo.cropState == null);
 
                             originalPath += temp.length() + "_" + temp.lastModified();
                             if (videoEditedInfo != null) {
                                 muted = videoEditedInfo.muted;
-                                originalPath += videoEditedInfo.estimatedDuration + "_" + videoEditedInfo.startTime + "_" + videoEditedInfo.endTime + (videoEditedInfo.muted ? "_m" : "");
-                                if (videoEditedInfo.resultWidth != videoEditedInfo.originalWidth) {
-                                    originalPath += "_" + videoEditedInfo.resultWidth;
-                                }
+                                originalPath += getVideoEditCacheSuffix(videoEditedInfo, temp, canReuseSentVideo && info.isVideo && !info.isLivePhoto);
                                 startTime = videoEditedInfo.startTime >= 0 ? videoEditedInfo.startTime : 0;
                             }
                             TLRPC.TL_document document = null;
                             String parentObject = null;
-                            if (!isEncrypted && info.ttl == 0 && !forceDisableCheckSentMedia && (videoEditedInfo == null || videoEditedInfo.filterState == null && videoEditedInfo.paintPath == null && videoEditedInfo.mediaEntities == null && videoEditedInfo.cropState == null)) {
+                            if (canReuseSentVideo) {
                                 Object[] sentData = accountInstance.getMessagesStorage().getSentFile(originalPath, !isEncrypted ? MessagesStorage.SENT_FILE_TYPE_VIDEO : MessagesStorage.SENT_FILE_TYPE_VIDEO_ENCRYPTED);
                                 if (sentData != null && sentData[0] instanceof TLRPC.TL_document) {
                                     document = (TLRPC.TL_document) sentData[0];
@@ -12065,6 +12065,35 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return bitmap;
     }
 
+    private static String getVideoEditCacheSuffix(VideoEditedInfo video, File source, boolean sendAsVideo) {
+        String suffix = video.estimatedDuration + "_" + video.startTime + "_" + video.endTime + (video.muted ? "_m" : "");
+        if (video.resultWidth != video.originalWidth) {
+            suffix += "_" + video.resultWidth;
+        }
+        if (!sendAsVideo || video.roundVideo || video.isPhoto || video.isStory || video.isSticker || video.videoOffset != 0) {
+            return suffix;
+        }
+        if (video.mixedSoundInfos.isEmpty()) {
+            if (video.muted || video.bitrate == -1) {
+                return suffix;
+            }
+            Boolean hasAudio = video.sourceHasAudio;
+            if (hasAudio == null && source.isFile()) {
+                // A restored edit or an early send can precede the preview's metadata callback.
+                int[] params = new int[AnimatedFileInfo.PARAM_NUM_COUNT];
+                AnimatedFileNative.getVideoInfo(source.getPath(), params, video.videoOffset);
+                if (params[AnimatedFileInfo.PARAM_NUM_WIDTH] > 0) {
+                    hasAudio = params[AnimatedFileInfo.PARAM_NUM_HAS_AUDIO] != 0;
+                }
+            }
+            if (Boolean.FALSE.equals(hasAudio)) {
+                return suffix;
+            }
+        }
+        // An older cached MP4 may contain an invalid AAC decoder configuration.
+        return suffix + "_aac2";
+    }
+
     private static VideoEditedInfo createCompressionSettings(String videoPath, long videoOffset) {
         int[] params = new int[AnimatedFileInfo.PARAM_NUM_COUNT];
         AnimatedFileNative.getVideoInfo(videoPath, params, videoOffset);
@@ -12091,6 +12120,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         videoEditedInfo.startTime = -1;
         videoEditedInfo.endTime = -1;
         videoEditedInfo.bitrate = bitrate;
+        videoEditedInfo.sourceHasAudio = params[AnimatedFileInfo.PARAM_NUM_HAS_AUDIO] != 0;
         videoEditedInfo.originalPath = videoPath;
         videoEditedInfo.videoOffset = videoOffset;
         videoEditedInfo.framerate = videoFramerate;
@@ -12192,20 +12222,20 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 String originalPath = videoPath;
                 File temp = new File(originalPath);
                 long startTime = 0;
+                boolean canReuseSentVideo = !isEncrypted && ttl == 0 &&
+                        (videoEditedInfo == null || videoEditedInfo.filterState == null && videoEditedInfo.paintPath == null &&
+                                videoEditedInfo.mediaEntities == null && videoEditedInfo.cropState == null);
 
                 originalPath += temp.length() + "_" + temp.lastModified();
                 if (videoEditedInfo != null) {
                     if (!isRound) {
-                        originalPath += videoEditedInfo.estimatedDuration + "_" + videoEditedInfo.startTime + "_" + videoEditedInfo.endTime + (videoEditedInfo.muted ? "_m" : "");
-                        if (videoEditedInfo.resultWidth != videoEditedInfo.originalWidth) {
-                            originalPath += "_" + videoEditedInfo.resultWidth;
-                        }
+                        originalPath += getVideoEditCacheSuffix(videoEditedInfo, temp, canReuseSentVideo && !forceDocument);
                     }
                     startTime = videoEditedInfo.startTime >= 0 ? videoEditedInfo.startTime : 0;
                 }
                 TLRPC.TL_document document = null;
                 String parentObject = null;
-                if (!isEncrypted && ttl == 0 && (videoEditedInfo == null || videoEditedInfo.filterState == null && videoEditedInfo.paintPath == null && videoEditedInfo.mediaEntities == null && videoEditedInfo.cropState == null)) {
+                if (canReuseSentVideo) {
                     Object[] sentData = accountInstance.getMessagesStorage().getSentFile(originalPath, !isEncrypted ? MessagesStorage.SENT_FILE_TYPE_VIDEO : MessagesStorage.SENT_FILE_TYPE_VIDEO_ENCRYPTED);
                     if (sentData != null && sentData[0] instanceof TLRPC.TL_document) {
                         document = (TLRPC.TL_document) sentData[0];

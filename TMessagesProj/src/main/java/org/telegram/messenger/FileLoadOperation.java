@@ -54,6 +54,7 @@ public class FileLoadOperation {
     private final static int FINISH_CODE_DEFAULT = 0;
     private final static int FINISH_CODE_FILE_ALREADY_EXIST = 1;
     public boolean preFinished;
+    boolean requestedByAppUpdate;
 
     FileLoadOperationStream stream;
     boolean streamPriority;

@@ -9935,6 +9935,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return null;
         }
         VideoEditedInfo videoEditedInfo = new VideoEditedInfo();
+        videoEditedInfo.sourceHasAudio = sourceHasAudio;
         videoEditedInfo.startTime = startTime;
         videoEditedInfo.endTime = endTime;
         videoEditedInfo.start = videoCutStart;
@@ -21149,6 +21150,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private long endTime;
     private float videoCutStart;
     private float videoCutEnd;
+    private Boolean sourceHasAudio;
     private long audioFramesSize;
     private long videoFramesSize;
     private long estimatedSize;
@@ -21736,6 +21738,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoTimelineView.setVideoPath(videoPath, videoPathOffset, start, end, livePhotoTimestampUs);
         videoPreviewMessageObject = null;
         muteVideo = muted || sendPhotoType == SELECT_TYPE_AVATAR;
+        sourceHasAudio = null;
 
         compressionsCount = -1;
         rotationValue = 0;
@@ -21775,6 +21778,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         return;
                     }
                     currentLoadingVideoRunnable = null;
+                    sourceHasAudio = params[AnimatedFileInfo.PARAM_NUM_WIDTH] > 0 ? hasAudio : null;
                     audioFramesSize = params[AnimatedFileInfo.PARAM_NUM_AUDIO_FRAME_SIZE];
                     videoDuration = params[AnimatedFileInfo.PARAM_NUM_DURATION];
                     videoFramerate = params[AnimatedFileInfo.PARAM_NUM_FRAMERATE];

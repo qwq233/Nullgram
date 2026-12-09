@@ -6758,7 +6758,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             AndroidUtilities.runOnUIThread(() -> {
                 if (res != null) {
                     Log.d("checkUpdate: res is not null");
-                    if (SharedConfig.pendingAppUpdate != null && SharedConfig.pendingAppUpdate.version.equals(res.version)) {
+                    if (!force && SharedConfig.isAppUpdateAvailable() && TextUtils.equals(SharedConfig.pendingAppUpdate.version, res.version)) {
                         return;
                     }
                     if (SharedConfig.setNewAppVersionAvailable(res)) {
@@ -6782,6 +6782,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         } else {
                             AlertsCreator.createSimpleAlert(this, LocaleController.getString("ErrorOccurred", R.string.ErrorOccurred) + "\n" + error).show();
                         }
+                    }
+                    if (error) {
+                        return;
                     }
                     SharedConfig.setNewAppVersionAvailable(null);
                     drawerLayoutAdapter.notifyDataSetChanged();

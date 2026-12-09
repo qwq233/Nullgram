@@ -22,6 +22,7 @@ import com.coremedia.iso.boxes.sampleentry.VisualSampleEntry;
 import com.googlecode.mp4parser.boxes.mp4.ESDescriptorBox;
 import com.googlecode.mp4parser.boxes.mp4.objectdescriptors.AudioSpecificConfig;
 import com.googlecode.mp4parser.boxes.mp4.objectdescriptors.DecoderConfigDescriptor;
+import com.googlecode.mp4parser.boxes.mp4.objectdescriptors.DecoderSpecificInfo;
 import com.googlecode.mp4parser.boxes.mp4.objectdescriptors.ESDescriptor;
 import com.googlecode.mp4parser.boxes.mp4.objectdescriptors.SLConfigDescriptor;
 import com.mp4parser.iso14496.part15.AvcConfigurationBox;
@@ -283,7 +284,7 @@ public class Track {
             if (format.containsKey("mime")) {
                 mime = format.getString("mime");
             } else {
-                mime = "audio/mp4-latm";
+                mime = MediaFormat.MIMETYPE_AUDIO_AAC;
             }
 
             DecoderConfigDescriptor decoderConfigDescriptor = new DecoderConfigDescriptor();
@@ -301,11 +302,24 @@ public class Track {
             }
             decoderConfigDescriptor.setAvgBitRate(timeScale);
 
-            AudioSpecificConfig audioSpecificConfig = new AudioSpecificConfig();
-            audioSpecificConfig.setAudioObjectType(2);
-            audioSpecificConfig.setSamplingFrequencyIndex(samplingFrequencyIndexMap.get((int) audioSampleEntry.getSampleRate()));
-            audioSpecificConfig.setChannelConfiguration(audioSampleEntry.getChannelCount());
-            decoderConfigDescriptor.setAudioSpecificInfo(audioSpecificConfig);
+            boolean isAac = MediaFormat.MIMETYPE_AUDIO_AAC.equals(mime);
+            ByteBuffer codecConfig = isAac ? format.getByteBuffer("csd-0") : null;
+            if (codecConfig != null && codecConfig.hasRemaining()) {
+                byte[] data = new byte[codecConfig.remaining()];
+                codecConfig.duplicate().get(data);
+                DecoderSpecificInfo decoderSpecificInfo = new DecoderSpecificInfo();
+                decoderSpecificInfo.setData(data);
+                decoderConfigDescriptor.setDecoderSpecificInfo(decoderSpecificInfo);
+            } else {
+                AudioSpecificConfig audioSpecificConfig = new AudioSpecificConfig();
+                audioSpecificConfig.setAudioObjectType(2);
+                if (isAac) {
+                    audioSpecificConfig.setOriginalAudioObjectType(2);
+                }
+                audioSpecificConfig.setSamplingFrequencyIndex(samplingFrequencyIndexMap.get((int) audioSampleEntry.getSampleRate()));
+                audioSpecificConfig.setChannelConfiguration(audioSampleEntry.getChannelCount());
+                decoderConfigDescriptor.setAudioSpecificInfo(audioSpecificConfig);
+            }
 
             descriptor.setDecoderConfigDescriptor(decoderConfigDescriptor);
 
